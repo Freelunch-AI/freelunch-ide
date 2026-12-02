@@ -24,18 +24,35 @@ But these companies don't support well applications at scale neither focus on hu
 
 ## 1.2 Business Model
 
-### Near Term
+Holding Comapany. We profit based on the profit of our child comapnies.
 
-- platform engineeerng consulting
-- software factory licensing
+## 1.3 Strategy
 
-### Long Term
+FreeLunch will be built in phases. We will first establish the engineering platform, use it to launch an application startup, and then expand the platforms based on the needs of that startup and subsequent companies.
 
-- spawn our own companies and scale the ones that had PMF
+### Phase 1 — Engineering Platform MVP (2 months)
 
-## 1.3 Product Vision
+Build the Engineering Platform MVP: the minimum set of capabilities an application team needs to develop and operate scalable backends on top of a GitOps- and Kubernetes-based platform. During development, Benny's example music app will be used to validate the platform. By the end of this phase, the platform should be demonstrable in a way that is already sufficient to support fundraising.
 
-FreeLunch's software foactory is called *freelunch-ide*. It is an **IDE-based internal developer platform for cloud applications** that supports the entire SDLC in a single place.
+### Phase 2 — App Startup MVP (1 month)
+
+Build an AI Music Creation startup MVP on top of the Engineering Platform MVP. This will be a pure SaaS business. We will use the platform to code, build, deploy, monitor, observe, and debug the startup's backend system. Frontend development, MLOps, and other advanced capabilities not yet supported by the platform will be handled ad hoc. At this stage, the startup MVP should make fundraising straightforward.
+
+### Phase 3 — Software Factory (3 months)
+
+Improve the application and the engineering platform in parallel, using the application's needs to guide development. Each need will be classified as either an application-logic change (application layer) or a platform-capability change (platform layer). Platform-layer changes will be implemented in the Engineering Platform with future applications in mind: capabilities must be reusable and must not be custom-fitted to the Music App.
+
+### Phase 4 — Business-as-a-Service (3 months)
+
+Expand beyond engineering into other areas of a startup, including finance, sales, and marketing. Create a separate platform for non-coding needs, based on what the Music App requires, and continuously improve that platform as those needs evolve.
+
+### Phase 5 — Startup Factory
+
+Build new application startups on top of the same platforms and continue improving the platforms based on the needs of all the startups. These companies will not necessarily be pure SaaS businesses, so the platforms will need additional capabilities to support the implementation and management of physical operations and work.
+
+## 1.4 Product Vision
+
+FreeLunch's software foactory (engineering platform) is called *freelunch-ide*. It is an **IDE-based internal developer platform for cloud applications** that supports the entire SDLC in a single place.
 
 The core analogy is:
 
@@ -55,7 +72,7 @@ The platform provides higher-level abstractions while preserving direct interact
 * **AI-native:** existing coding agents receive platform context and operational capabilities.
 * **Composable:** integrate existing cloud-native tools rather than rebuilding them.
 
-## 1.4 Competitive Position
+## 1.5 Competitive Position
 
 FreeLunch combines ideas from or uses under the hood:
 
@@ -464,31 +481,12 @@ The local environment is intended to exercise a realistic infrastructure path ra
 
 ---
 
-# 10. Demo Validation
-
-The Demo should be compared against:
-
-* Kubernetes + ecosystem tooling directly.
-* Open-source developer platforms such as Kubero and Kubefirst.
-* PaaS products such as Heroku, Railway, and Render.
-
-Comparison criteria:
-
-| Dimension            | Question                                                           |
-| -------------------- | ------------------------------------------------------------------ |
-| Developer Experience | How quickly can a developer build and operate the application?     |
-| Capabilities         | Can the platform support realistic scaleup requirements?           |
-| Complexity           | How much Kubernetes/cloud-native knowledge is required?            |
-| Portability          | Can the customer operate the underlying artifacts independently?   |
-
----
-
-# 11. Development Environment
+# 10. Freelunch's Development Environment
 
 FreeLunch's own development environment should be reproducible and lightweight:
 
 * Linux / WSL2.
-* Pixi.
+* Docker Dev Container
 * Git + GitHub.
 * Girus for Kubernetes experimentation where useful.
 
@@ -502,27 +500,3 @@ The development repository should provide:
 * IDE binary publishing.
 * Go CLI/module publishing.
 * Documentation website generation.
-
----
-
-# 12. Initial Commercial Strategy
-
-Before the venture-studio/accelerator model is fully operational, FreeLunch can generate revenue through **platform engineering consulting**.
-
-The initial service is effectively an outsourced platform engineering team for scaleups that need:
-
-* Internal developer platforms.
-* Kubernetes/cloud infrastructure.
-* CI/CD.
-* Observability.
-* Platform automation.
-
-Custom implementations should be used selectively because company-specific requirements do not always generalize into the core FreeLunch product.
-
----
-
-# 13. Product North Star
-
-FreeLunch succeeds when a small engineering team can build, scale, and operate a sophisticated distributed application **without needing to become experts in every cloud-native tool and how they should work together.**
-
-The platform should make low-level access available, but without making the complexity mandatory.
