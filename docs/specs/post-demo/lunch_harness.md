@@ -1,6 +1,12 @@
 # Freelunch Harness — Architecture and Operating Specification
 
-## Overview
+## Section Markers Of This Document
+
+**[for Humans or Outer Loop Agents]**: these mark sections of this document which are intended for humans or agents setting up and operating the issue --> PR factory, meaning that who should act on these sections is not doing the actual issue -> PR work, but setting up or operating the process itself that enables the inner loop agents to work properly, effectively and securely inside the process.
+
+**[for Inner Loop Agents]**: these mark sections of this document which are intended for agents who are working in the process of issue --> PR, effectevely doing the final intended work, working within a strcutured process. These sections should be treated as harness artifacts that will be put in the right place in the harness, and provided to these agents at runtime (as agents.md, skills, or something else)
+
+## Overview **[for Humans or Outer Loop Agents]**
 
 The **Freelunch Harness** is a **meta-harness**: it coordinates, configures, supervises and evaluates other coding-agent harnesses rather than depending on a single agent runtime or replacing the native harness of each coding tool. Agent harnesses such as OpenCode, Claude Code and Codex act as execution backends; Freelunch supplies the higher-level engineering workflow around them, including session orchestration, security boundaries, model and cost management, persistent engineering memory, human approval gates and systematic evaluation. This lets the same engineering process compare and improve different agent/harness configurations while keeping each underlying tool's native execution model.
 
@@ -9,23 +15,16 @@ Freelunch separates application-project work from improvement of the harness its
 Its main capabilities are:
 
 - **A meta-harness for multiple agent harnesses.** Freelunch sits above the native harnesses of the coding agents it supports. It coordinates their sessions and tool access, applies a common issue-to-PR process and safety model, routes tasks to suitable models, and evaluates alternative agent/harness configurations. The underlying agent harness remains responsible for its own native execution loop; Freelunch manages the engineering system around it rather than requiring every agent to use one proprietary runtime.
-- **Agent and session management through Orca.** Orca provides the user-facing UI and orchestration layer for launching and managing multiple independent agent sessions. In normal operation, those sessions run inside the shared `opencode` container while remaining isolated by process identity, configuration, credentials, issue assignment and project-sandbox endpoint. Orca therefore provides a central place to manage concurrent agent work without merging their workspaces or security scopes.
+- **Issue and session management** Freelunch provides kanban, issue progress tracking/audit, terminal/session manageemnt.
 - **Separate project work from harness work.** Normal issue sessions run as independent OpenCode processes inside one shared `opencode` container. Each session works on its own project checkout inside a dedicated OpenSandbox container. The harness repository, its instructions, slash commands, skills, memory and evaluation artifacts remain in the WSL2-backed harness checkout. Harness changes are developed and reviewed there; project code is changed inside its assigned sandbox.
 - **A safety-focused Git architecture for the harness.** A local Git-aware client manages the harness working copy and submits candidate trees to an authoritative Git MCP server. The server owns accepted history, validation, protected-record policy and password-backed human approval. On approval, the client materializes and verifies the accepted tree locally. On rejection, the server returns a commit-specific report and compensating-revert result; the client records the report under `.git/mcp-rejections/` and restores policy-compliant rejected changes as uncommitted work. Project repositories keep ordinary Git semantics inside their sandboxes.
-- **A human-directed, slash-command issue-to-PR workflow.** Each meaningful stage—issue understanding, specification, planning, implementation, testing, review, verification and PR preparation—is exposed as a purpose-built slash command. The developer chooses when to advance, while explicit user and independent-review approval gates control consequential transitions. The workflow records progress and deviations instead of relying on an opaque autonomous state machine.
+- **A human-directed, slash-command issue-to-PR workflow.** Each meaningful stage—issue understanding, specification, planning, implementation, testing, review, verification and PR preparation—is exposed as a purpose-built slash command. The developer chooses when to advance, while explicit user and independent-review approval gates control consequential transitions.
 - **A built-in harness self-improvement loop.** The outer evaluation process proposes changes to instructions, skills, tools, models, routing and workflows, then tests candidate setups in isolated A/B environments using repeatable tasks and validation. It also builds a cached supervised-evaluation suite from confirmed mistakes. Results include correctness, agent task time, token usage and model cost. Proposed harness changes are presented to the developer for approval before they are adopted.
 - **A protected LLM gateway and sandboxed tool execution.** LiteLLM provides provider routing, client authentication, subscription-aware integrations and usage observability. Outbound model requests are inspected for configured PII before they leave the local environment. Project commands, Git operations and approved integrations execute through the assigned OpenSandbox terminal under repository-specific command and process policies; agents do not receive host Docker or infrastructure-management access.
 - **Model routing and cost controls.** The setup includes task/model-role assignments and `opencode-model-router` fast, medium and heavy routing tiers. `opencode-quota` and LiteLLM usage data provide quota and spend visibility, while harness evaluations calculate comparable token and inference costs for each trial. Independent review and verification use distinct effective models where required by the workflow.
 - **Structured memory across sessions.** The `.agent/` framework separates temporary session state, unvalidated candidate knowledge, durable codebase knowledge, issue/PR workflow records, user-understanding questions and quizzes, confirmed mistakes, supervised evaluations and immutable historical results. Promotion into durable memory is deliberate, and protected ledgers and archives follow append-only or write-once rules.
-- **Project CLI integrations without extra tool channels.** Tools such as native Git, GitHub CLI (`gh`), Context7 and repository-specific build, test, lint and deployment CLIs are made available through the existing OpenSandbox MCP terminal when the repository policy permits them. They execute inside the assigned project sandbox and are subject to its executable, argument and descendant-process guardrails. They are not exposed through the local terminal, which is reserved for harness evaluation.
 
-The harness uses four agent-facing channel types: local file editing, the evaluation-only local terminal, the harness Git MCP and OpenSandbox MCP. The four-channel limit describes the agent's tool interfaces, not the number of commands available within a channel: approved project CLIs run through the OpenSandbox terminal rather than becoming separate MCP or host-level tool channels.
-
-## Doc-specific section markers
-
-**[for Humans or Outer Loop Agents]**: these mark sections of this document which are intended for humans or agents setting up and operating the issue --> PR factory, meaning that who should act on these sections is not doing the actual issue -> PR work, but setting up or operating the process itself that enables the inner loop agents to work properly, effectively and securely inside the process.
-
-**[for Inner Loop Agents]**: these mark sections of this document which are intended for agents who are working in the process of issue --> PR, effectevely doing the final intended work, working within a strcutured process. These sections should be treated as harness artifacts that will be put in the right place in the harness, and provided to these agents at runtime (as agents.md, skills, or something else)
+The harness uses four agent-facing tool channels: local file editing, the evaluation-only local terminal, the harness Git MCP and OpenSandbox MCP. The four-channel limit describes the agent's tool interfaces, not the number of commands available within a channel: e.g., multiple types of shell commands can be run via the OpenSandbox MCP terminal.
 
 ## Fundamental Setup [for Humans or Outer Loop Agents]
 
@@ -35,16 +34,15 @@ This section specifies the required architecture and security properties. It is 
 
 - Windows with WSL2 provides the Linux environment and host Docker Engine. The trusted host supervisor alone administers that host Docker Engine and manages supporting infrastructure services.
 - **Normal issue operations use one shared `opencode` container.** Orca provides the agent/session management UI and acts as the trusted session orchestrator, launching and managing multiple independent OpenCode instances/sessions inside that same container, typically one per issue. Do not provision a separate OpenCode container for each normal issue. Each session has its own process identity, HOME/configuration, session state, scoped credentials and fixed workspace-to-sandbox assignment; sharing the runtime container does not mean sharing project workspaces or tool credentials. **Harness evaluation is the explicit exception:** the primary `harness-eval` controller remains in the shared `opencode` container, but its evaluated Option A and Option B agents run in two separate, isolated A/B containers inside that run's dedicated DinD environment.
-- The shared `opencode` container has access to the canonical harness checkout and its immediate parent directory for the evaluation routine's run-specific temporary workspace. The harness checkout is backed by the WSL2 working tree so the human can inspect it in local VS Code. During normal issue work, the shared container does **not** mount issue-project repositories; each issue's project checkout lives in its own OpenSandbox Docker container and is accessed only through that issue's scoped OpenSandbox MCP endpoint. During `harness-eval`, each A/B evaluated-agent container likewise accesses only its own sanitized, disposable project checkout through its own OpenSandbox MCP endpoint.
+- The shared `opencode` container has access to the canonical harness checkout and its immediate parent directory for the run-specific harness-evaluation workspace. The harness checkout is backed by the WSL2 working tree so the human can inspect it in local VS Code. During normal issue work, the shared container does **not** mount issue-project repositories; each issue's project checkout lives in its own OpenSandbox Docker container and is accessed only through that issue's scoped OpenSandbox MCP endpoint. During `harness-eval`, each A/B evaluated-agent container likewise accesses only its own sanitized, disposable project checkout through its own OpenSandbox MCP endpoint.
 - The primary agent-facing interface has exactly four channels: (1) local file editing, (2) local terminal, (3) Git MCP, and (4) OpenSandbox MCP. Do not add a Docker MCP/tool, browser tool, additional MCP server or other execution channel.
 - **Local harness file editing.** The file-editing channel writes ordinary harness files directly to the canonical on-disk working tree, so VS Code shows normal modifications. It cannot write `.git`, hooks, Git configuration, broker policy, service configuration or protected persistent records. Harness staging, commit requests and Git metadata operations go through Git MCP.
-- **Harness commit approval and materialization.** The trusted Git server/broker validates each candidate and requests the human password decision. When the Git MCP server returns `approved`, the Git MCP client must synchronize the local checkout to the exact accepted commit tree, materialize all accepted file contents/deletions/renames/modes in the canonical working tree, advance its local accepted-commit pointer and verify the result before completing the operation. This sync is idempotent when the edits are already present on disk; there is no draft overlay.
+- **Harness commit approval and materialization.** The trusted Git server/broker validates each candidate and requests the human password decision. When the Git MCP server returns `approved`, the Git MCP client must synchronize the local checkout to the exact accepted commit tree, materialize all accepted file contents/deletions/renames/modes in the canonical working tree, advance its local accepted-commit pointer and verify the result before completing the operation. This sync is idempotent when the edits are already present on disk.
 - **Rejected harness commits.** On rejection or expiry after provisional-commit creation, the server/broker creates the compensating server-side revert and verifies that its authoritative branch tree matches the provisional commit's parent. The server returns the commit-specific rejection report and rejected patch through Git MCP. The trusted client persists the report under `.git/mcp-rejections/`, resets its local candidate/index state to the last accepted commit, and ensures policy-compliant rejected changes remain visible as uncommitted working-tree changes.
 - **Local terminal is for `harness-eval` only.** It can read the harness checkout and use the checkout's immediate parent for the evaluation routine's run-specific workspace, but it has no project-sandbox mounts or project access. It is not used for ordinary project commands, project Git, general harness searching or normal file editing. Project commands and project Git operations run only through the assigned OpenSandbox MCP endpoint. The terminal's only approved CLIs are the pinned `evals` CLI and Docker CLI/Compose, with Docker access limited to the run's restricted mTLS gateway in front of its dedicated evaluation-only DinD daemon.
 - Enforce these boundaries with mounts, filesystem permissions, process identities and API authorization, not prompts alone. The OpenCode container and its agent sessions must have no host Docker socket/API, no host Docker credentials, no `sudo`, no service-administration privileges and no access to broker secrets or protected service state. Only the explicitly authorized `harness-eval` controller receives a short-lived credential for its own restricted DinD gateway; evaluated sessions and issue sandboxes never receive it.
 - The local Git client/server manage only the harness repository. They do not manage, broker, mirror or own the `.git` directory of an issue project's sandbox checkout. Repository routing and session/worktree assignment are fixed by trusted configuration; an agent cannot select a different checkout by changing a path or argument.
 - Each issue sandbox contains a conventional project Git checkout with its own on-disk `.git` directory, working tree, branch and fixed `origin` remote. The agent uses native Git CLI through its assigned OpenSandbox MCP terminal. Remote credentials are injected through the trusted credential mechanism and must never be embedded in the remote URL, `.git/config`, command arguments or logs.
-- VS Code is used locally by the human to inspect and edit the WSL2-backed harness working tree. Saving a file is not approval. Do not use VS Code Remote / Dev Containers to attach to the shared OpenCode container or an issue sandbox.
 
 ### Issue sandbox and constrained workspace operations
 
@@ -59,9 +57,9 @@ This section specifies the required architecture and security properties. It is 
   In allowlist mode, unlisted commands are denied. In denylist mode, commands not explicitly denied are allowed. When both are active, deny rules take precedence. The policy is selected outside agent-writable paths before the agent starts, and missing or invalid configuration fails closed.
   Enforcement applies to resolved executables, argv, shell/interpreter launches and descendant processes. It must happen at the command-execution boundary rather than through fragile substring matching, so an allowed shell, script runner or wrapper cannot launch a denied command.
   Commands run under a fixed unprivileged identity inside only the assigned project container. They cannot access Git broker state, protected harness records, host filesystems/namespaces, Docker APIs or infrastructure interfaces; scoped tool-use credential injection is the only permitted secret access.
-  These command policies constrain which processes may launch but do not replace container isolation or guarantee that an allowed executable is harmless internally. The sandbox boundary, least privilege, resource limits and egress controls remain the security boundary. Named task functions are optional conveniences and do not replace or restrict the general-purpose terminal.
+  Treat command allowlists and denylists as execution controls only; enforce container isolation, least privilege, resource limits and egress controls independently. Named task functions are optional conveniences and do not replace or restrict the general-purpose terminal.
 - The local terminal is not a general harness-task channel; it is used only by the authorized `harness-eval` workflow through its pinned `evals` and Docker CLI/Compose allowlist. Ordinary harness reading/editing and Git operations use local file editing and Git MCP. Do not route project tasks through the local terminal. Application build/test/lint/format/run commands execute inside the assigned project workspace through the OpenSandbox MCP terminal, subject to that repository's configured command allowlist and/or denylist; named task functions may wrap common commands but do not replace the terminal.
-- The trusted OpenSandbox control plane and MCP service may hold the Docker-management privileges required to provision and operate issue sandboxes, but those privileges must never be inherited by or exposed to the agent. Never mount the Docker socket into an issue sandbox or expose it through OpenSandbox MCP. Apply appropriate container isolation, resource limits and default-deny outbound network policies. Ordinary Docker containers share the WSL2 Linux kernel and provide container-level isolation, not a separate-kernel or VM-grade boundary; treat code running in an issue sandbox as untrusted.
+- The trusted OpenSandbox control plane and MCP service may hold the Docker-management privileges required to provision and operate issue sandboxes, but those privileges must never be inherited by or exposed to the agent. Never mount the Docker socket into an issue sandbox or expose it through OpenSandbox MCP. Apply container isolation, resource limits and default-deny outbound network policies; treat code running in an issue sandbox as untrusted.
 - External tool credentials must be injected at tool-use time through OpenSandbox Credential Vault and its supported Docker (`runc`) egress integration. Bind credentials narrowly to required destinations and operations. Do not place real credentials in sandbox environment variables, files, task parameters, prompts or logs. If required egress enforcement is unavailable, fail closed or use a separate credential-broker design; do not silently downgrade to weaker filtering.
 
 ### The four permitted tool channels for the shared OpenCode container
@@ -90,19 +88,18 @@ The local client may update only its own working-copy metadata needed to prepare
 
 - The local terminal is a constrained command-invocation service, **not an interactive shell**, and is available only to an explicitly authorized `harness-eval` run. It accepts a structured request identifying an approved CLI, approved subcommand and typed arguments; it must never accept an unrestricted shell command string.
 - Its initial executable allowlist consists of exactly: (1) the dedicated `evals` CLI for named harness-evaluation workflows, and (2) the Docker CLI plus its pinned Docker Compose plugin for managing that run's dedicated DinD environment. Executables are installed in a trusted read-only location, pinned by immutable version and digest/signature, invoked by fixed absolute path and checked before execution.
-- The terminal's filesystem view is limited to the harness checkout (read-only) and explicitly allowlisted run-specific paths under the checkout's immediate parent, such as `../tmp/harness-eval/<run-id>/`. It has no access to issue/project repositories or OpenSandbox sandboxes, unrelated host paths, directories above the harness checkout's parent, harness `.git` metadata, protected records, broker state or service configuration. Harness Git operations and metadata access use Git MCP; `evals` writes only to its run-specific external scratch/output-staging path.
+- The terminal's filesystem view is limited to the harness checkout (read-only) and explicitly allowlisted run-specific paths under the checkout's immediate parent, such as `../tmp/harness-eval/<run-id>/`. It has no access to issue/project repositories or OpenSandbox sandboxes, unrelated host paths, directories above the harness checkout's parent, harness `.git` metadata, protected records, broker state or service configuration. Harness Git operations and metadata access use Git MCP; `evals` writes only to its run-specific external evaluation-output path.
 - Each CLI has a strict subcommand and typed-argument schema. Reject arbitrary command strings, scripts, interpreters, pipelines, redirection, command substitution, process chaining, `PATH`-resolved binaries, environment/configuration overrides and alternate executables. The `evals` CLI runs only named workflows from a trusted registry; it cannot invoke arbitrary scripts or modify the main harness checkout.
 - During `harness-eval` only, Docker CLI/Compose may target the run's dedicated rootless DinD daemon through its restricted mTLS API gateway. The endpoint, certificate, Docker context and run ID are pinned by trusted infrastructure. The gateway denies exec/attach, copy/archive, unsafe mounts/capabilities, host namespaces and every unapproved or uninspectable API operation. The terminal cannot fall back to the host Docker Engine or raw inner-daemon endpoint.
 - The local terminal is never a route into an issue or evaluation project container. It cannot run project build/test/lint/format commands, project Git commands, `docker exec`, or an interactive shell in any sandbox. Those operations use the assigned OpenSandbox MCP terminal. Any additional local CLI requires separate human approval and a pinned executable/argument/filesystem/network policy.
 
 ### Docker daemon and supporting-service lifecycle isolation
 
-- **Docker does not provide a built-in container-owner/parent-child permission model.** Its default daemon authorization is all-or-nothing: a caller with access to a Docker daemon can generally control every container managed by that daemon. Do not assume Docker automatically limits a container to stopping only containers that it originally created.
-- Ordinary containers are isolated by Linux namespaces and cgroups. Under the intended configuration, a process in one issue or evaluation container cannot see or signal processes in sibling host-service containers. Do not use host PID/network namespaces, shared PID namespaces, dangerous capabilities or shared host process-control interfaces for issue or evaluated-agent containers.
-- The shared OpenCode-container agent identity and every issue/evaluated-agent container must have **no access to the host Docker Engine**: no host `/var/run/docker.sock` or other host Docker socket, no host Docker client certificates/credentials, no membership in the host Docker administrative group, no `sudo`, and no reachable host Docker TCP endpoint. A read-only mount of the host Docker socket is not safe; API access through the socket is still control access. Do not expose the host daemon API on a container-reachable network.
+- Do not configure issue or evaluated-agent containers with host PID/network namespaces, shared PID namespaces, dangerous capabilities or shared host process-control interfaces.
+- The shared OpenCode-container agent identity and every issue/evaluated-agent container must have **no access to the host Docker Engine**: no host `/var/run/docker.sock` or other host Docker socket, no host Docker client certificates/credentials, no membership in the host Docker administrative group, no `sudo`, and no reachable host Docker TCP endpoint. Do not mount the host Docker socket into any agent container, including read-only, and do not expose the host daemon API on a container-reachable network.
 - LiteLLM, OpenSandbox control-plane/MCP, the Git service/broker and other infrastructure services must be managed by a trusted host-side supervisor/orchestrator running under a separate administrative identity. Agent identities and issue/evaluation containers must not be able to stop, kill, restart, recreate, inspect secrets of, or reconfigure these service containers. Separate management interfaces and networks from the narrow application/data-plane endpoints agents need (for example, LiteLLM inference and the assigned MCP endpoints). Do not expose host Docker Compose control files, service unit files, supervisor sockets or service credentials to agents.
 - **Dedicated Docker-in-Docker for harness evaluations:** the trusted host supervisor provisions one dedicated DinD parent container for each active OpenCode `harness-eval` controller/run. That parent contains a rootless inner Docker daemon and its own ephemeral Docker state. The host supervisor—not the agent—creates, configures, monitors and ultimately destroys the parent container using the host Docker Engine. The authorized evaluation controller inside the shared OpenCode container may use its evaluation-only local-terminal channel with Docker CLI/Compose, but its short-lived mutual-TLS client certificate authenticates only to a trusted, policy-enforcing Docker API gateway in front of that one inner daemon. The gateway—not the agent—holds access to the daemon socket/API and forwards only explicitly allowlisted evaluation-lifecycle requests. This is the only Docker environment the controller may manage; it is never used for OpenSandbox issue sandboxes or supporting infrastructure.
-- The inner daemon is dedicated to one OpenCode evaluation controller/run. Through the restricted gateway, the controller may manage the evaluation containers, networks and volumes in that run, not only individual containers it personally created. That broad lifecycle authority is intentional and contained by the dedicated daemon boundary; it is not per-container ownership. The gateway must not grant general Docker Engine administration: it must reject container exec creation/start, attach, copy/archive, privileged or host-namespace settings, unapproved host mounts/devices/capabilities, daemon configuration, plugin management, and all unknown or uninspectable API operations. The inner daemon cannot stop its own outer DinD parent, because that parent is managed by the separate host Docker Engine. Do not share one inner daemon among unrelated OpenCode agents or evaluation controllers.
+- The inner daemon is dedicated to one OpenCode evaluation controller/run. Through the restricted gateway, the controller may manage only the evaluation containers, networks and volumes in that run. The gateway must reject container exec creation/start, attach, copy/archive, privileged or host-namespace settings, unapproved host mounts/devices/capabilities, daemon configuration, plugin management, and all unknown or uninspectable API operations. The inner daemon cannot stop its outer DinD parent, which is managed by the host supervisor. Do not share one inner daemon among unrelated OpenCode agents or evaluation controllers.
 - The authorized evaluation controller in the shared OpenCode container's Docker CLI configuration must explicitly select this run's restricted gateway endpoint and verify its server certificate on every operation. If the endpoint, certificate or server identity is unavailable or invalid, the command fails closed; it must never fall back to the default Docker context, host socket or direct inner-daemon API.
   The short-lived client certificate is valid only for the restricted gateway, is protected from unrelated local processes, and is revoked/destroyed when the run ends. The gateway is the only network-reachable interface to the inner daemon and is protected by mutual TLS. Publish its host port only on the WSL loopback interface; inside the DinD parent, it may use a private container interface and forward to the daemon's private Unix socket.
   Host firewall/network policy must block issue containers, evaluated-agent containers and unrelated local identities from reaching the gateway or inner daemon. Never pass the certificate, Docker context or endpoint credentials into an evaluated agent, issue sandbox, repository, tool output, environment file, log or artifact. The host Docker socket is never mounted into the DinD parent; its only host-visible mounts are the sanitized run workspace and minimum ephemeral storage.
@@ -110,12 +107,9 @@ The local client may update only its own working-copy metadata needed to prepare
 - Use rootless DinD rather than a rootful inner daemon. Pin its image by immutable digest, isolate its network from infrastructure-management networks, apply CPU/memory/PID/disk and per-run container/network/volume quotas, default-deny egress, and destroy its state after evaluation.
   Before adoption, run a preflight on the actual WSL2 host Docker Engine. Verify that the outer parent starts, the inner daemon runs rootless, and Compose can build/create/start/inspect/log/stop/remove A/B environments through the restricted gateway. Verify that the gateway denies exec/attach/copy/archive and unsafe container settings, and that direct inner-daemon/host-daemon endpoints and evaluated-agent access are blocked.
   Also test quotas, egress restrictions and cleanup after forced failure. Test every required Docker CLI/Compose operation against the gateway allowlist; do not weaken it or expose a direct endpoint to make an untested command work. If a check fails, do not fall back to the host daemon: use a disposable VM or resolve the incompatibility. The host supervisor cleans up the parent and all resources on success, failure, timeout or controller crash. A/B Compose projects run inside the inner daemon, never directly on the host Docker Engine.
-- **DinD has a material security trade-off.** Docker's documented rootless-DinD setup still requires the outer DinD container to be started with `--privileged` to disable certain confinement mechanisms. Rootless mode reduces the privileges of the inner daemon and its child containers, but it does not turn the privileged outer container into a VM or eliminate shared-kernel risk. Treat the outer DinD parent as a high-trust, short-lived service; give it no sensitive host mounts and no production secrets. Do not claim this provides VM-grade isolation against a malicious agent or kernel exploit. If that threat level is unacceptable, run the evaluation daemon inside a disposable VM instead of privileged DinD.
+- **Rootless DinD constraint:** Docker's documented rootless-DinD setup requires the outer parent to use `--privileged`. Treat that parent as a high-trust, short-lived service with no sensitive host mounts or production secrets; it is not VM-grade isolation. If that boundary is insufficient, run the evaluation daemon in a disposable VM.
 - No Docker lifecycle capability is exposed through OpenSandbox MCP. The issue sandbox itself receives no Docker socket, Docker client credential or daemon endpoint and cannot create or manage sibling containers. Its build/test/lint/run operations remain named OpenSandbox MCP task calls.
-- Docker authorization plugins can add request-level authorization to the Engine API, but Docker documents that they do not cover every gRPC or upgraded/streaming API path and only inspect the initial request for some hijacked connections. An authorization plugin alone is therefore insufficient as the restriction boundary. The restricted API gateway must reject unapproved and uninspectable API routes, including exec/attach and any raw gRPC or HTTP-upgrade route not explicitly proven necessary and safe; the direct inner-daemon socket/API must remain unreachable. Treat an Engine authorization plugin as defense-in-depth only; do not rely on Docker to infer parent/child ownership or enforce the full policy by itself.
-- Container restart policies and health checks may improve service availability, but they are not authorization controls and do not prevent a caller with daemon access from explicitly stopping a container. Security comes from keeping the host daemon private and confining agent Docker access to its dedicated evaluation-only inner daemon.
-
-Docker security references: [Docker Engine security](https://docs.docker.com/engine/security/), [Protect the Docker daemon socket](https://docs.docker.com/engine/security/protect-access/), [Docker Engine authorization plugins](https://docs.docker.com/engine/extend/plugins_authorization/), [Rootless mode](https://docs.docker.com/engine/security/rootless/), and [Rootless Docker in Docker guidance](https://docs.docker.com/engine/security/rootless/tips/#rootless-docker-in-docker).
+- Expose the inner daemon only through the restricted API gateway; keep its socket/API unreachable to agents, and reject every API route the gateway cannot inspect and authorize.
 
 ### Agent-facing Git MCP and trusted Git broker
 
@@ -123,7 +117,7 @@ Docker security references: [Docker Engine security](https://docs.docker.com/eng
 - Git MCP exposes structured, allowlisted operations rather than a generic shell or arbitrary Git command: inspect harness status/diff/log/show/blame/branches; stage selected paths; request a commit with a normal message; and perform separately governed branch/worktree/history operations where permitted. It also exposes controlled `append_protected_record` and `create_write_once_record` operations. Validate every path, ref, option and operation.
 - **Client-side Git state:** each harness working copy has local Git metadata used by the trusted client to track the last server-accepted commit, maintain its index/object cache, construct candidate trees and synchronize accepted commits. This local metadata is not authoritative and is never writable by the LLM agent. The client may update only the local refs/index/objects required for those defined operations and may create/append its report files under `.git/mcp-rejections/`; hooks, configuration, broker policy and protected-state data remain inaccessible to it.
 - **Server-side Git state:** the trusted Git server/broker owns the authoritative branch/ref state, accepted commit history, provisional-commit and compensation transactions, protected validation pipeline, password approval and audit journal. Only the broker identity can mutate this authoritative state. The server must not trust a client-supplied commit/base blindly: it verifies the base SHA/tree, candidate tree, target ref and message, and rejects stale or inconsistent proposals.
-- **Harness edit-and-commit workflow:** local file editing writes ordinary harness changes directly to the assigned on-disk working tree, and VS Code displays normal modifications. The Git MCP client reads that working tree and its candidate index, captures the exact proposed tree and sends it with the last accepted base, target ref and commit message to the server. No unsaved-buffer candidate or separate draft-overlay filesystem is used. Issue-project files are edited through OpenSandbox MCP and committed with native Git CLI inside that project's sandbox checkout.
+- **Harness edit-and-commit workflow:** local file editing writes ordinary harness changes directly to the assigned on-disk working tree, and VS Code displays normal modifications. The Git MCP client reads that working tree and its candidate index, captures the exact proposed tree and sends it with the last accepted base, target ref and commit message to the server. Issue-project files are edited through OpenSandbox MCP and committed with native Git CLI inside that project's sandbox checkout.
 - **Every harness commit requires human password approval.** The broker validates the exact candidate, creates a provisional server-side commit and presents its diff, repository, target ref, parent, SHA and message through a trusted host-side approval UI. The human enters the password only into that UI. Approval is one-time and bound to the exact candidate SHA/tree, parent, target ref and message; any change invalidates it. The agent never receives the password or a reusable approval token. Project and disposable evaluation repository commits do not use this harness password gate.
 - **Approval and local materialization:** when the server returns `approved`, the client fetches/receives the exact accepted commit objects/tree, updates its local tracking ref and accepted-base marker, then materializes the accepted tree into the canonical working tree and verifies it. This is required even when files already look correct; the operation must be idempotent and verify all contents, additions, deletions, renames and modes before marking the commit workflow complete.
 - **Rejection transaction:** on explicit rejection or expiry after provisional creation, the broker creates a compensating server-side revert and verifies the authoritative branch tree matches the provisional commit's parent. It returns the full commit-specific rejection report and exact rejected patch to the client. The client persists the report under `.git/mcp-rejections/<provisional-commit-sha>.md`, resets its local candidate/index state to the last accepted base and ensures policy-compliant parts of the rejected patch remain as uncommitted working-tree changes. The client does not create a local revert commit; rejected changes must remain available for the agent to revise and retry.
@@ -149,6 +143,65 @@ Docker security references: [Docker Engine security](https://docs.docker.com/eng
 - Native Claude Code and Codex subscription credentials remain in their respective clients' local authentication stores and are used only by those clients. Protect those stores with strict user-level OS permissions (Codex may use an OS keyring or a local auth cache). The gateway forwards credentials only to their corresponding fixed provider destinations and must never persist or log them. Do not copy these credentials into an issue sandbox or expose them to unrelated agents or tools.
 - `OPENCODE_GO_SESSION_ID` is conversation-scoped: keep it stable for one OpenCode Go conversation and generate a new value for each new conversation. Preserve each native Claude Code/Codex session identifier as required by its client protocol.
 - The local OpenCode process must not receive the actual OpenCode Go subscription credential. The host-side Docker administrator remains trusted and may be able to inspect Docker-managed state and secrets.
+
+## Deny Rules (settings.json) [for Outer Loop Agents or Humans]
+
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./secrets/**)",
+      "Read(./**/secrets/**)",
+      "Read(./*.pem)",
+      "Read(./*.key)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(./**/credentials.json)",
+      "Read(./**/service-account*.json)",
+      "Read(./**/id_rsa)",
+      "Read(./**/id_ed25519)",
+      "Read(//home/**/.ssh/**)",
+      "Read(//home/**/.aws/**)",
+      "Read(//home/**/.kube/**)",
+      "Read(//home/**/.config/gcloud/**)",
+      "Bash(rm -rf *)",
+      "Bash(rmdir *)",
+      "Bash(shred *)",
+      "Bash(mkfs *)",
+      "Bash(dd *)",
+      "Bash(chmod -R *)",
+      "Bash(chown -R *)",
+      "Bash(sudo *)",
+      "Bash(su *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore *)",
+      "Bash(git branch -D *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git rebase *)",
+      "Bash(git commit *)",
+      "Bash(git merge *)",
+      "Bash(docker run --privileged *)",
+      "Bash(docker system prune *)",
+      "Bash(docker volume rm *)",
+      "Bash(docker compose down -v *)",
+      "Bash(docker rm -f *)",
+      "Bash(curl * | bash*)",
+      "Bash(curl * | sh*)",
+      "Bash(wget * | bash*)",
+      "Bash(wget * | sh*)",
+      "Bash(eval *)"
+    ]
+  }
+}
 
 ## Project Rules (AGENTS.md) [for Inner Loop Agents]
 
@@ -187,12 +240,12 @@ Docker security references: [Docker Engine security](https://docs.docker.com/eng
 - when E2E testing a product: be picky about the UI you see and be obsessed with pixel perfection. 
 - If something unrelated looks wrong, record it as a todo in ./.agent/session/todos.md it creates a correctness, security, build, or test failure affecting the current task. do not do one todo item at a time, batch them into related todos, and implement one batch at a time.
 - If you realize that you are stuck in a loop where you cannot solve a specific problem, do something different. Save the problem description in `./.agent/session/problem_stuck.md` (problem summary, how to verify a solution, attempts already made and their outputs), then try these in order:
-  1. Ask the trusted orchestrator for a fresh OpenCode context window and retry with the problem description available.
-  2. Ask the trusted orchestrator to switch the OpenCode coding model (for example, from Kimi to Opus) and increase reasoning if possible.
+  1. Start a fresh OpenCode context window and retry with the problem description available.
+  2. Switch the OpenCode coding model (for example, from Kimi to Opus) and increase reasoning if possible.
   3. Reassess the problem with a different approach; update `plan.md` or `core-implementation-tasks-plan.md` if needed.
-  4. Ask the trusted outer-loop orchestrator to spawn an appropriate sub-agent. The child agent must receive the same four permitted channels and equivalent repository/sandbox restrictions.
-  5. Ask the trusted outer-loop orchestrator to launch a Codex child-agent session if Codex is available. The child agent must follow the same four-channel restriction; its local terminal is unavailable for ordinary work and cannot access project sandboxes, the host Docker Engine, the authorized evaluation controller in the shared OpenCode container's DinD credentials or infrastructure services. Only an explicitly authorized evaluation controller may use the evaluation-only terminal policy. Only a session explicitly designated and provisioned by the trusted supervisor as a harness-evaluation controller may receive a short-lived client certificate for its own restricted DinD API gateway.
-  6. Reset to the latest approved commit as a last resort through the Git MCP after required approval, then retry with a fresh OpenCode context.
+  4. Spawn an appropriate sub-agent. The child agent must receive the same four permitted channels and equivalent repository/sandbox restrictions.
+  5. Launch a Codex child-agent session if Codex is available. The child agent must follow the same four-channel restriction; its local terminal is unavailable for ordinary work and cannot access project sandboxes, the host Docker Engine, the authorized evaluation controller in the shared OpenCode container's DinD credentials or infrastructure services. Only an explicitly authorized evaluation controller may use the evaluation-only terminal policy. Only a session explicitly designated and provisioned by the trusted supervisor as a harness-evaluation controller may receive a short-lived client certificate for its own restricted DinD API gateway.
+  6. Reset to the latest approved project commit as a last resort, then retry with a fresh OpenCode context.
 - If you solve the problem you are stuck, delete ./.agent/session/problem_stuck.md immediatelly.
 - if you encounter code-spec-docs mismatch you should explain the mismatch, initiate a discussion with the user, which wil culminate in either code, spec or docs change (or multiple changes).
 - always when you get stuck in a problem, revise ./.agent/flow/current-issue/flow/core-implementation-tasks-plan.md or plan.md to see if plan changes need to be mande. Remember that core-implementation-tasks-plan.md stores the graph of core implementaiton tasks along with progress, its per-issue; ./.agent/session/plan.md store per-step action plans typically generate by using the ai agent (you) in plan mode for steos that require a plan first.
@@ -239,17 +292,6 @@ A mock of the proposed IDE (Freelunch IDE) is in docs/mock.html
 ### Stage of the project
 
 We are currently focused on making the first version, the Demo with only the core stuff. Therefore, do not over-engineer this, dont try to solve problems to far away in the future, makng it perfectly scalable, perfectly performant or perfectly secure. Focus on getting the core right without major risks.
-
-### Reference Open Source Projects
-
-Can use these projects for borrowing ideas & patterns if you deem necessary.
-
-- [Kubero](https://github.com/kubero-dev/kubero)  — a Kubernetes-based, developer-friendly platform
-- [Kubefirst](https://github.com/konstructio/kubefirst)  - Modern K8s-based internal developer platform template
-- [OKD](https://github.com/okd-project/okd)  — open source edition of Red Hat OpenShift, a k8s-based complete platform focused on enterprises
-- [Tilt](https://github.com/tilt-dev/tilt)  — a strong dev/experimentation experience for Kubernetes
-- [Backstage](https://github.com/backstage/backstage) — a plugin-based internal developer platform interface
-- [Ray](https://github.com/ray-project/ray) — modern distributed programming framework for Python (inspiration for the lunch-lang distributed programming framework idea, to be used within freelunch-ide, though ray works as runtime and lunch-lang would be at compile time)
 
 ### Replanning mid-coding
 
@@ -358,7 +400,7 @@ Skipping any required level = Not Complete
 Notes for implementation:
 
 - each unique step is a slash command
-- each step is done by a single agent
+- each step is done by a single main agent that can optionally spawn other agents for doing work
 - the agent can decide to go back to a previous step (e.g., encountered a problem that requires change to spec)
 - most steps have a planning sub-step performed at the beginning with the harness' plan mode which generates `.agent/session/plan.md`
 - the agent can go back from a step to a previous step if necessary to fix an issue created earlier. Step jumps must be tracked in `issue_flow_[i].md`, including the issue name, issue number, timestamp of creation and completion, and the jump/deviation. The issue flow is mostly sequential, but step B will hold parallel sequential paths, one for each core implementation task.
@@ -370,12 +412,12 @@ Notes for implementation:
 - The workflow is initially human-directed; slash commands expose the steps but the human chooses when to invoke them. Do not add an automated workflow state machine yet.
 - The main issue-flow steps must be numbered sequentially from 1, with no gaps or duplicates; child steps must use stable hierarchical identifiers (for example, `12.a`). Implement `validate-issue-flow` as an automated validator for this authoritative Issue Flow section. It must check sequential main-step numbering, unique child identifiers, that every parent exists, that every explicit step/cross-reference/loop target resolves to an existing identifier, and that referenced step ranges are valid. Run it whenever this document's Issue Flow section or the generated slash-command definitions change, and run it before relying on the flow. Store the validator under `.agent/created_tools/validate-issue-flow/` and include tests for malformed numbering, duplicate identifiers, dangling references and invalid loop ranges.
 - when a session ends, a hook must be called to: (1) empty all files inside `.agent/session`; (2) recursively analyze `.agent/session-persistent-candidate` and transfer useful validated knowledge to `.agent/persistant/knowledge/non_obvious_conjectures_and_facts.md` through the Git MCP's trusted `append_protected_record` operation, preserving all prior content, then empty `.agent/session-persistent-candidate`; and (3) assess whether harness-related files need improvement or bloat removal using the `harness-eval` skill, by first proposing harness improvement ideas, then evalauting them. Do 3 rounds of harness imrpovement idea geenration and running evals so that you can test combinations of what works best. Some harness changes might not be directly evaluatable (e.g., harness-eval skill doesnt support directly evaluating a planning skill) however there is always a downstream evaluation that can be done (a good planning skill should make the agent write spec and code better, provided that everythig also remains the same, so you can eval spec writing and coding downstream effects with harness-eval skill). Before actually modifying harness-related files, ask for user approval and provide the evaluation results gotten. If changes are approved by me (user), git commit them.
-- At the start of every slash command, retain the automatic harness-commit workflow: inspect uncommitted harness changes through Git MCP and prepare a commit request when they should not be left outstanding. The broker validates the candidate, creates a provisional commit and requests the human password decision. When the Git MCP server returns `approved`, the harness materializes and verifies the accepted commit tree in the working tree. On rejection or expiry after provisional creation, the server returns a commit-specific report; the Git MCP client writes it under `.git/mcp-rejections/` and reapplies policy-compliant parts of the rejected patch as uncommitted changes. Before generating a message, inspect the current issue's workflow plan, issue-specific spec, session plan/summaries and relevant review artifacts. Use Git MCP for status and diff, write a concise conventional commit message, and exclude unrelated user-owned changes. For inferred harness A/B evaluation, create the read-only evaluation snapshot before creating any provisional commit. In a new session, reconstruct context from the current issue's workflow artifacts.
+- At the start of every slash command: commit all uncommited changes witha apprpriate descriptivie commit messsages. Before generating a commit message, inspect the current issue's workflow plan, issue-specific spec, session plan/summaries and relevant review artifacts
 - ensure language-specific (in our case Go and TypeScript) linters and formatters are running continuously on every file edit, using OpenCode hooks
 - Git operations are split by repository boundary. **The purpose-built Git MCP and its trusted local Git broker manage only the local harness repository.** No MCP/broker product is selected by this document. This MCP is not a wrapper around an agent-accessible `git` executable: the trusted local Git service controls harness Git operations, while the separately trusted Git MCP client has write access only to `.git/mcp-rejections/` report files. The agent's only harness-Git interface is Git MCP. Enforce these boundaries through OS permissions.
     - Local harness edits are written directly to the on-disk working tree and displayed in VS Code. The local file editor cannot write `.git`, hooks, Git configuration or protected records; all harness Git operations go through Git MCP and the trusted broker. After the Git MCP server approves a provisional commit, the harness materializes the exact accepted commit tree into the working tree and verifies it. On rejection or expiry, the server returns a report payload and the Git MCP client writes it under `.git/mcp-rejections/`, then reapplies policy-compliant parts of the rejected patch as uncommitted changes. Rejected commit/revert pairs stay in local audit history and are excluded from remote publication.
     - **Project repositories use ordinary Git inside their OpenSandbox container.** Each project checkout contains a normal `.git` directory and a fixed `origin` remote connected to the remote project repository. The agent edits project files through OpenSandbox MCP and performs status/diff/stage/commit/branch/fetch/pull/push with native Git CLI commands through the policy-controlled OpenSandbox terminal. Those commands operate on the project's real `.git` directory and normal Git working tree; they do not use the local harness Git server/broker. The local harness password UI and append-only ledger policy apply only to harness changes. Project commits execute the trusted project hook set installed in the sandbox; pushes are allowed only after the issue workflow's applicable approval gate and always target the fixed `origin`.
-    - The local terminal is a structured CLI service, not a shell; its initial pinned whitelist is exactly the dedicated `evals` CLI and Docker CLI/Compose, with typed subcommand/argument schemas. It must not run arbitrary scripts, interpreters, programs, shell expressions, Git CLI or unapproved commands. The terminal's harness-checkout view is read-only and outputs go only to external scratch/staging.
+    - The local terminal is a structured CLI service, not a shell; its initial pinned whitelist is exactly the dedicated `evals` CLI and Docker CLI/Compose, with typed subcommand/argument schemas. It must not run arbitrary scripts, interpreters, programs, shell expressions, Git CLI or unapproved commands. The terminal's harness-checkout view is read-only and outputs go only to external evaluation staging.
     - For the harness repository, read-only operations (status, diff, log, show, blame, branch/worktree listings), staging and other Git mutations are exposed through the local Git MCP and broker. Branch/worktree/tag changes, reset/rebase/merge/cherry-pick/revert, stash and push are brokered and subject to the harness-specific policy. Every agent-requested harness commit requires the protected validation pipeline and fresh human password approval after provisional commit creation. Broker-generated compensating revert commits run the protected integrity pipeline but do not require a second password; the original rejection authorizes that exact compensation. Do not expose GitHub CLI as an alternate interface for the local harness repository; harness Git remains broker-controlled through Git MCP. For project repositories, native Git CLI and other approved project tools (including GitHub CLI where configured) run through the assigned OpenSandbox MCP terminal under that repository's command policy.
     - The harness broker and its security state must run outside the agent's control under a separate trusted OS identity. The agent cannot modify, stop, reconfigure or impersonate it, change repository ownership/permissions, edit its policy or password verifier, or access the human approval channel. Its protected hook scripts and configuration must live outside agent-writable paths. If the broker or its approval service is unavailable, harness Git mutations and commits fail closed.
     - **Every agent-requested commit to the local harness repository requires password-backed human approval.** The broker displays the exact candidate diff, harness repository, target branch/ref, parent commit and commit message in a trusted host-side UI. The human enters a password known only to them directly into that UI. Never accept it through MCP arguments, shell input, agent prompts, environment variables, repository files or logs. Keep only a securely salted verifier in broker-controlled storage and rate-limit attempts. The approval is one-time and bound to the exact operation, candidate tree/index hash, parent commit, target ref and message; any change invalidates it. The agent never receives the password or a reusable approval token. This password gate does not sit in front of the project's ordinary sandbox Git commits; those follow the project's trusted local hook set and remote repository protections.
@@ -402,13 +444,7 @@ The workflow is human-directed for now: each unique command is exposed as a slas
 
 A: Issue-specific Spec & Core Implementation Tasks Plan
 
-1. **/start Start Issue Handling**: point to the GitHub issue. Before starting, provision an ordinary Docker OpenSandbox container with an issue-specific project checkout, `.git` directory, fixed `origin` and persistent storage if one does not already exist. Register only the local harness repository with the trusted Git broker; configure the project checkout separately during sandbox provisioning.
-   1. Provision exactly four agent-facing channels: local file editing for ordinary harness files; the evaluation-only structured local terminal with its pinned `evals` and Docker CLI/Compose allowlist; Git MCP for the local harness repository; and OpenSandbox MCP for the assigned project workspace.
-   2. Ensure ordinary harness edits are written directly to the on-disk working tree and visible in VS Code. The local file editor cannot access `.git` or protected records, and all harness Git operations go through the broker. When the Git MCP server returns `approved`, the harness materializes the accepted commit tree and verifies it. On rejection, the server returns the report and the Git MCP client writes it under `.git/mcp-rejections/`, then restores policy-compliant parts of the rejected patch as uncommitted changes. The local terminal is used only by `harness-eval`, sees the checkout read-only and writes only to run-specific scratch/output staging under the checkout's immediate parent.
-   3. Ensure OpenSandbox MCP provides scoped project-file operations and a general-purpose terminal governed by trusted per-repository/issue command policy. Native Git CLI operates only against that sandbox's `.git` directory. The terminal cannot reach the host Docker API, infrastructure services or other workspaces; trusted infrastructure manages the issue container.
-   4. Ensure the agent cannot access the host Docker daemon or stop/reconfigure LiteLLM, OpenSandbox, Git services or other infrastructure. Only the primary harness-evaluation controller may receive a short-lived certificate for its restricted mTLS gateway, and that gateway controls evaluation containers only.
-   5. Have Orca start an OpenCode agent session inside the shared OpenCode container, with issue-scoped LLM gateway credentials and the corresponding sandbox-scoped MCP endpoint. Ensure inference requests pass through the PII-inspecting gateway; keep the OpenCode Go credential gateway-side and Claude Code/Codex subscription credentials in their respective native client stores.
-   6. Inspect harness Git state through Git MCP and project Git state through the assigned OpenSandbox MCP terminal. Ask the user any clarifying questions needed to agree on the problem and intended solution. This step ends when that understanding is shared.
+1. **/start Start Issue Handling**: point to the GitHub issue.
 
 2. **/quizme Understand the Codebase**: quiz the developer on high-level architecture, design decisions, tradeoffs and low-level codebase details until the developer understands the codebase. [AI Approval Gate]
 
@@ -419,7 +455,7 @@ A: Issue-specific Spec & Core Implementation Tasks Plan
    - **4.b /reviewspec Review Spec**: use an Independent AI Reviewer to check consistency with the Global Spec (Founding Doc + Roadmap + Tech Stack), catch omissions and flag problems in the Global Spec. If a Global Spec problem is found, modify the Global Spec first, then update the issue-specific spec. Store the final review in `.agent/session-persistent-candidate/reviews/final_spec_review_[timestamp].md`. [User Approval Gate]
    - **4.c /specsecreview Specialized Spec Security Review**: flag critical security problems and warnings. Use a model different from the spec author and the independent spec reviewer. Store the final security review in `.agent/session-persistent-candidate/reviews/final_spec_sec_review_[timestamp].md`.
 
-----<<separate terminal block (reset context)>>----
+---- separate terminal block (reset context) ----
 
 B: Core Implementation
 
@@ -429,13 +465,19 @@ B: Core Implementation
 
 7. **Core Implementation Loop**: process each pending core implementation task in the graph until the graph is complete. Each task follows steps 8–13 below.
 
----- New Session (reset context) ----
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 B1: Common Scaffold
 
 8. **/scaffolddep Define Allowed Scaffold Dependencies**: choose dependencies for the common scaffold. Have a different model review the dependency decision. Dependencies must be actively maintained. A dependency may be preferred when it has important capabilities the alternatives lack, is significantly more popular, is significantly easier to use, or is significantly older. [User Approval Gate with Independent AI Reviewer Suggestions]
 
 9. **/scaffold Set Up/Modify the Common Scaffold**: make/remake `.agent/session/plan.md` first; create or modify the required project skeleton, signatures, dependencies, build/test/package automations and other foundation pieces. Review against the Issue-specific and Global Specs. Leave function/class bodies as high-level pseudocode rather than implementing feature logic. [User Approval Gate with Independent AI Reviewer Suggestions]
+
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 B2: Tests & Logic
 
@@ -448,9 +490,11 @@ B2: Tests & Logic
    - **12.b /feat Write Feature Code**: make/remake `.agent/session/plan.md` first; implement using only the allowed feature-code dependencies. Implement the smallest coherent behavioral slice and try to make multiple related tests pass at a time. Review against the Issue-specific and Global Specs and Design System when GUI work is involved. [User Approval Gate with an Independent AI Reviewer]
    - **12.c /test Build and Test Feature Code**: make/remake `.agent/session/plan.md` first; build and run functional tests; generate test and coverage reports; review against the Issue-specific and Global Specs; repeat until the build has no errors/warnings and all required tests pass. The verification model must differ from the implementation model.
 
-13. **/refact-coreimplementation-task-if-necessary**: make/remake `.agent/session/plan.md` first; evaluate refactoring opportunities limited to the last completed core implementation task. Refactor only when behavior is preserved and clarity, quality or maintainability improves. After each refactoring, evaluate whether it is actually better using an independent model and the relevant tests/evaluations; otherwise keep the previous version. [User Approval Gate] [Independent AI Approval Gate]
+---- separate terminal block ----
 
-----<<separate terminal block (reset context)>>----
+---- separate terminal block (reset context) ----
+
+13. **/refact-coreimplementation-task-if-necessary**: make/remake `.agent/session/plan.md` first; evaluate refactoring opportunities limited to the last completed core implementation task. Refactor only when behavior is preserved and clarity, quality or maintainability improves. After each refactoring, evaluate whether it is actually better using an independent model and the relevant tests/evaluations; otherwise keep the previous version. [User Approval Gate] [Independent AI Approval Gate]
 
 14. **/quizme Quiz User on the Latest Changes**: the developer reviews the code and asks questions; the agent grills the developer until the developer understands the latest changes. [AI Approval Gate]
 
@@ -458,72 +502,96 @@ B2: Tests & Logic
 
 16. **/determine-if-core-implementation-task-is-done**: determine whether the current core implementation task objectives were achieved and whether the task graph still holds. Do not rely on historical test output; rerun the entire suite for the current task and previously completed core tasks to catch regressions. Use an independent verification model. Only mark the task done when tests reflect the spec and pass.
 
----- New Session (reset context) ----
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 17. **/end-to-end-testing**: test end-to-end to make sure the issue was completely handled. For GUIs, include usability/visual testing that emulates real user behavior. Also perform risk-appropriate stress testing: for APIs, load/availability/latency tests; for GUIs, aggressive scrolling, random group browsing, rapid navigation and repeated media loading. The E2E verification model must differ from the implementation and earlier review models.
 
----- New Session (reset context) ----
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
+
+B3. Frontend Aesthetics Improvement (if the project contains a GUI)
+
+18. **/improve-gui-design:** improve the deisgn of the GUI, while maintaining the same funcionality. Asks user for what he/she thinks are problems of the current GUI, asks also for optional GUI references. Then, comes up with multiple GUI ideas for adressing the problems, then makes multiple GUI prototypes ans shows to user in a "current GUI vs idea 1.1 vs idea 1.2 vs idea 1.3" manner, where ideas 2.1/2.2.2.3 would be addressing a different problem and o forth. User gives feedback for each showroom, then present to user conclusions obtained and a final showroom for the entire GUI, with 3 options. User gives feedback for the final showroom, then present to user another showroom round until the user really likes a specific verison of the entire GUI. when user stops compalning and picks on version, this version is implemented in the project through the desugn system.
+
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
+
+19. **/end-to-end-testing**: test end-to-end to make sure the issue was completely handled. For GUIs, include usability/visual testing that emulates real user behavior. Also perform risk-appropriate stress testing: for APIs, load/availability/latency tests; for GUIs, aggressive scrolling, random group browsing, rapid navigation and repeated media loading. The E2E verification model must differ from the implementation and earlier review models.
+
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 C: Code Review
 
-18. Loop until code review succeeds [User Approval Gate with Independent AI Reviewer Suggestions]
-   - **18.a /review Independent Code Review**: make/remake `.agent/session/plan.md` first; review maintainability, modularity, test coverage, file sizes, test/spec compliance and GUI compliance where relevant. Run mutation testing last. Identify omissions and spec/design problems. Use a model distinct from the implementer and other reviewers. Store the final code review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md`.
-   - **18.b /redo Make Necessary Code/Test Changes**: make/remake `.agent/session/plan.md` first; implement justified changes, build and test, and review against Issue-specific and Global Specs. [User Approval Gate with an Independent AI Reviewer]
+19. Loop until code review succeeds [User Approval Gate with Independent AI Reviewer Suggestions]
+   - **19.a /review Independent Code Review**: make/remake `.agent/session/plan.md` first; review maintainability, modularity, test coverage, file sizes, test/spec compliance and GUI compliance where relevant. Run mutation testing last. Identify omissions and spec/design problems. Use a model distinct from the implementer and other reviewers. Store the final code review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md`.
+   - **19.b /redo Make Necessary Code/Test Changes**: make/remake `.agent/session/plan.md` first; implement justified changes, build and test, and review against Issue-specific and Global Specs. [User Approval Gate with an Independent AI Reviewer]
 
----- New Session (reset context) ----
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 D: Security Review, Documentation & PR
 
-19. Loop until security review succeeds [User Approval Gate with Independent AI Reviewer Suggestions]
-   - **19.a /secreview Specialized Security Review**: flag critical security problems and warnings. Use a model different from the implementer and code reviewer. Store the final security review in `.agent/session-persistent-candidate/reviews/final_code_sec_review_[timestamp].md`.
-   - **19.b /redo Make Necessary Code/Test/Docs Changes**: make/remake `.agent/session/plan.md` first; implement justified changes, build and test, then review against Issue-specific and Global Specs. The verification/review model must differ from the implementer and security reviewer. [User Approval Gate]
+20. Loop until security review succeeds [User Approval Gate with Independent AI Reviewer Suggestions]
+   - **20.a /secreview Specialized Security Review**: flag critical security problems and warnings. Use a model different from the implementer and code reviewer. Store the final security review in `.agent/session-persistent-candidate/reviews/final_code_sec_review_[timestamp].md`.
+   - **20.b /redo Make Necessary Code/Test/Docs Changes**: make/remake `.agent/session/plan.md` first; implement justified changes, build and test, then review against Issue-specific and Global Specs. The verification/review model must differ from the implementer and security reviewer. [User Approval Gate]
 
-20. Loop until End-to-end testing succeeds
-   - **20.a /end-to-end-testing**: verify the complete issue behavior in the end-user environment. Use an independent model distinct from the implementer, code reviewer and security reviewer.
-   - **20.b /redo Make Necessary Code/Test/Docs Changes** as required. Rebuild and rerun required tests; use an independent verification model.
+---- separate terminal block ----
 
-----<<separate terminal block (reset context)>>----
+---- separate terminal block (reset context) ----
 
-21. **/quizme Quiz User on the Final Changes** until the developer understands the final changes. [AI Approval Gate]
+21. Loop until End-to-end testing succeeds
+   - **21.a /end-to-end-testing**: verify the complete issue behavior in the end-user environment. Use an independent model distinct from the implementer, code reviewer and security reviewer.
+   - **21.b /redo Make Necessary Code/Test/Docs Changes** as required. Rebuild and rerun required tests; use an independent verification model.
 
-22. **/write-pr**: check `.agent/flow/current-pr/pre-pr-checklist.md`, confirm it is satisfied, then write the PR to `.agent/flow/current-pr/pr.md`. The PR is not final until documentation and required reviews are complete.
+22. **/quizme Quiz User on the Final Changes** until the developer understands the final changes. [AI Approval Gate]
 
-23. **/document Document**: (A) Contributor Documentation: explain how to understand the codebase through a step-by-step tutorial from high to low level; (B) Final User Documentation only if the product is already usable. Use an independent documentation reviewer. [User Approval Gate]
+23. **/write-pr**: check `.agent/flow/current-pr/pre-pr-checklist.md`, confirm it is satisfied, then write the PR to `.agent/flow/current-pr/pr.md`. The PR is not final until documentation and required reviews are complete.
 
-24. **/deep-review**: perform two phases. Phase 1 runs multiple problem-finding rounds with fresh contexts and different models, until no materially new problems are found. Phase 2 uses three verifiers to assess each candidate problem; a problem is validated only when at least two verifiers agree that it can cause a production failure under a defined condition. Use different models for the verifiers. Do not reuse a model with merely different prompt wording and describe it as independent. If there are not enough distinct models, report the reduced independence and request approval before treating the review as complete. Code styling/formatting preferences and file splitting alone are not production problems.
+24. **/document Document**: (A) Contributor Documentation: explain how to understand the codebase through a step-by-step tutorial from high to low level; (B) Final User Documentation only if the product is already usable. Use an independent documentation reviewer. [User Approval Gate]
 
-25. **/send-pr**: after the trusted issue-flow approval gate is satisfied, push the approved project branch to its preconfigured `origin` with `git push` through the assigned OpenSandbox MCP terminal. Then use GitHub CLI (`gh`) through that same sandbox terminal, when permitted by the repository's command policy, to create or update the draft PR from `.agent/flow/current-pr/pr.md`. The CLI runs inside the project sandbox with credentials injected through the trusted mechanism; it is not run through the local terminal and does not create another tool channel.
+---- separate terminal block (reset context) ----
 
----- New Session (reset context) ----
+25. **/deep-review**: perform two phases. Phase 1 runs multiple problem-finding rounds with fresh contexts and different models, until no materially new problems are found. Phase 2 uses three verifiers to assess each candidate problem; a problem is validated only when at least two verifiers agree that it can cause a production failure under a defined condition. Use different models for the verifiers. Do not reuse a model with merely different prompt wording and describe it as independent. If there are not enough distinct models, report the reduced independence and request approval before treating the review as complete. Code styling/formatting preferences and file splitting alone are not production problems.
+
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
+
+26. **/send-pr**: after the trusted issue-flow approval gate is satisfied, push the approved project branch to its preconfigured `origin` with `git push` through the assigned OpenSandbox MCP terminal. Then use GitHub CLI (`gh`) through that same sandbox terminal, when permitted by the repository's command policy, to create or update the draft PR from `.agent/flow/current-pr/pr.md`. The CLI runs inside the project sandbox with credentials injected through the trusted mechanism; it is not run through the local terminal and does not create another tool channel.
 
 E: Make Fixes Based on PR Reviews and/or CI Failures Until PR Is Merged
 
-26. Loop until all required external review/CI failures are addressed [User Approval Gate with Independent AI Reviewer Suggestions]
-   - **26.a /prreviews**: after the user checks a PR review or CI failure notification, use GitHub CLI (`gh`) through the assigned OpenSandbox MCP terminal, subject to the project's command policy, to retrieve PR reviews and CI runs. Summarize the relevant material in the local `.agent` harness state through the approved local file-editing channel; do not use the local terminal for project-repository access.
-   - **26.b /review Independent Code Review**: make/remake `.agent/session/plan.md` first; review maintainability, modularity, test coverage, file sizes, test/spec compliance and run mutation testing last. Use a model different from the model that made the changes and from the earlier code reviewer. Store the final code review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md`.
-   - **26.c /redo Make Necessary Code/Test/Docs Changes**: apply justified fixes, build and test, and review against Issue-specific and Global Specs. Use an independent verification model. [User Approval Gate]
+27. Loop until all required external review/CI failures are addressed [User Approval Gate with Independent AI Reviewer Suggestions]
+   - **27.a /prreviews**: after the user checks a PR review or CI failure notification, use GitHub CLI (`gh`) through the assigned OpenSandbox MCP terminal, subject to the project's command policy, to retrieve PR reviews and CI runs. Summarize the relevant material in the local `.agent` harness state through the approved local file-editing channel; do not use the local terminal for project-repository access.
+   - **27.b /review Independent Code Review**: make/remake `.agent/session/plan.md` first; review maintainability, modularity, test coverage, file sizes, test/spec compliance and run mutation testing last. Use a model different from the model that made the changes and from the earlier code reviewer. Store the final code review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md`.
+   - **27.c /redo Make Necessary Code/Test/Docs Changes**: apply justified fixes, build and test, and review against Issue-specific and Global Specs. Use an independent verification model. [User Approval Gate]
 
----- New Session (reset context) ----
+28. Loop until security review succeeds
+   - **28.a /secreview Specialized Independent Security Review**: use a distinct security-review model and store the final security review in `.agent/session-persistent-candidate/reviews/final_code_sec_review_[timestamp].md`.
+   - **28.b /redo Make Necessary Code/Test/Docs Changes** and validate with a model distinct from the implementer and security reviewer. [User Approval Gate]
 
-27. Loop until security review succeeds
-   - **27.a /secreview Specialized Independent Security Review**: use a distinct security-review model and store the final security review in `.agent/session-persistent-candidate/reviews/final_code_sec_review_[timestamp].md`.
-   - **27.b /redo Make Necessary Code/Test/Docs Changes** and validate with a model distinct from the implementer and security reviewer. [User Approval Gate]
+29. Loop until final End-to-end verification succeeds
+   - **29.a /end-to-end-testing**: test end-to-end to make sure the issue was completely handled, including GUI usability/visual testing and risk-appropriate stress testing. Use a model distinct from the implementer and all preceding reviewers.
+   - **29.b /redo Make Necessary Code/Test/Docs Changes** and validate with an independent model. [User Approval Gate]
 
-28. Loop until final End-to-end verification succeeds
-   - **28.a /end-to-end-testing**: test end-to-end to make sure the issue was completely handled, including GUI usability/visual testing and risk-appropriate stress testing. Use a model distinct from the implementer and all preceding reviewers.
-   - **28.b /redo Make Necessary Code/Test/Docs Changes** and validate with an independent model. [User Approval Gate]
+30. **/quizme Quiz User on Changes Since Last Quiz** until the developer understands the changes made since the previous quiz. [AI Approval Gate]
 
-----<<separate terminal block (reset context)>>----
+31. **/write-pr**: recheck `.agent/flow/current-pr/pre-pr-checklist.md`, then regenerate `.agent/flow/current-pr/pr.md` so it reflects the final state.
 
-29. **/quizme Quiz User on Changes Since Last Quiz** until the developer understands the changes made since the previous quiz. [AI Approval Gate]
+32. **/document**: update contributor documentation and usable final user documentation. Use an independent documentation reviewer. [User Approval Gate]
 
-30. **/write-pr**: recheck `.agent/flow/current-pr/pre-pr-checklist.md`, then regenerate `.agent/flow/current-pr/pr.md` so it reflects the final state.
+33. **/deep-review**: repeat the two-phase review described in step 24 for the post-review changes. Use fresh contexts and models distinct from the authors of those changes and from the earlier reviewers. Store the final validated problems list in `.agent/session-persistent-candidate/reviews/problems_list_[timestamp].md`.
 
-31. **/document**: update contributor documentation and usable final user documentation. Use an independent documentation reviewer. [User Approval Gate]
+34. **/send-pr**: after the trusted issue-flow approval gate is satisfied, push/update the approved project branch to its preconfigured `origin` with native `git push` through the assigned OpenSandbox MCP terminal. Then use GitHub CLI (`gh`) through that same terminal, when allowed by the repository's command policy, to create or update the draft PR from `.agent/flow/current-pr/pr.md`. The CLI runs inside the project sandbox; it is not run through the local terminal and does not create another tool channel.
 
-32. **/deep-review**: repeat the two-phase review described in step 24 for the post-review changes. Use fresh contexts and models distinct from the authors of those changes and from the earlier reviewers. Store the final validated problems list in `.agent/session-persistent-candidate/reviews/problems_list_[timestamp].md`.
-
-33. **/send-pr**: after the trusted issue-flow approval gate is satisfied, push/update the approved project branch to its preconfigured `origin` with native `git push` through the assigned OpenSandbox MCP terminal. Then use GitHub CLI (`gh`) through that same terminal, when allowed by the repository's command policy, to create or update the draft PR from `.agent/flow/current-pr/pr.md`. The CLI runs inside the project sandbox; it is not run through the local terminal and does not create another tool channel.
+---- separate terminal block  ----
 
 The human user is responsible for checking when the PR is ultimately merged.
 
@@ -533,13 +601,13 @@ The human user is responsible for checking when the PR is ultimately merged.
 
 External Vendor Requirements: OpenCode Go subscription, a Claude subscription with Claude Code access, a ChatGPT plan with Codex access, and a GitHub repository
 
-- Normal agent process/session management: Orca manages multiple independent OpenCode agent sessions inside one shared `opencode` container; each session is assigned its own project sandbox endpoint and isolated session configuration. The `harness-eval` exception launches Option A and Option B evaluated-agent processes in separate containers inside the run's dedicated DinD daemon
-- Agent runtime/orchestration components: OpenCode + failproofai + claude-tap, open-code-review and openwiki. These may support the trusted harness internally, but must not expose tools beyond the four permitted channels.
+- Issue and sesssion management: Infinitery-like gui-based harness, these improvements that make it better for a company to adopt: (1) option to change to detailed view of sessions, issues, current status, etc; (2) option to jumpt to vscode, (3) structured issue handling workflow (not enforced but strongly suggested and tracked with auto-commits), (4) not a sperate GUI, inside freelunch IDE, (5) automatic harness optimization with its dedicated tab, (6) secure: local environment (via sandbox), harness changes (via policy-enforced git server for harness repo), secrets (via sandbox secret injection) and data (via llm gateaway)
+- Agent runtime/orchestration components: OpenCode + failproofai/OpenAPPA + claude-tap, open-code-review and openwiki. These may support the trusted harness internally, but must not expose tools beyond the four permitted channels.
 - IDE (for introspection and manual editing): local VS Code, with language-specific linters and formatters running continuously on file edits; do not use VS Code Remote / Dev Containers for the OpenCode process or issue sandbox
 - Agent tool channels: expose exactly four agent-facing channels: (1) local file editing for ordinary harness files; (2) a structured local terminal with pinned `evals` and Docker CLI/Compose only; (3) local harness Git MCP; and (4) OpenSandbox MCP for issue-project file operations and a policy-controlled general-purpose terminal, including native Git CLI against the project's `.git` checkout and fixed `origin`. Disable every other tool/MCP.
-  VS Code displays ordinary on-disk harness modifications; there is no unsaved-buffer candidate or broker-owned draft overlay. The local terminal runs inside the shared OpenCode container under a restricted session identity, is available only for `harness-eval`, sees the harness checkout read-only and writes only to the allowlisted run-specific evaluation workspace under its immediate parent. It has no host Docker daemon access, `sudo`, service-control privileges or broker/security-state access.
+  VS Code displays ordinary on-disk harness modifications. The local terminal runs inside the shared OpenCode container under a restricted session identity, is available only for `harness-eval`, sees the harness checkout read-only and writes only to the allowlisted run-specific evaluation workspace under its immediate parent. It has no host Docker daemon access, `sudo`, service-control privileges or broker/security-state access.
   During `harness-eval` only, the authorized evaluation controller in the shared OpenCode container may use a short-lived mTLS credential for the restricted gateway in front of its dedicated rootless DinD daemon. This is not another tool channel and does not grant host-daemon or infrastructure access. The local terminal cannot run arbitrary scripts/interpreters/commands; new CLI allowlist entries require human approval and pinned policies. These restrictions do not apply to the separate OpenSandbox terminal, which supports project commands under its trusted per-repository/issue policy.
-- Workspace and sandbox operations: local file editing modifies ordinary files in the WSL2-backed harness working tree; the evaluation-only local terminal sees the checkout read-only and writes only to allowlisted run-specific evaluation scratch/output staging under its immediate parent. It runs only pinned allowlisted CLIs (`evals` and Docker CLI/Compose) with typed subcommand/argument policies, never arbitrary scripts or programs.
+- Workspace and sandbox operations: local file editing modifies ordinary files in the WSL2-backed harness working tree; the evaluation-only local terminal sees the checkout read-only and writes only to allowlisted run-specific evaluation workspace/output staging under its immediate parent. It runs only pinned allowlisted CLIs (`evals` and Docker CLI/Compose) with typed subcommand/argument policies, never arbitrary scripts or programs.
   OpenSandbox MCP handles only the assigned project workspace: an issue sandbox during normal work or one evaluated agent's sanitized A/B repository during `harness-eval`. It provides scoped project-file functions and a general-purpose terminal supporting native Git CLI and repository-specific development commands under a trusted executable/CLI allowlist, command/subcommand denylist, or both. Deny rules take precedence; an active allowlist denies unlisted commands.
   Enforce the project policy inside the assigned sandbox, including child processes, scripts and shell/interpreter execution. Named task functions are optional conveniences, not a substitute for terminal access. OpenSandbox MCP cannot access harness files, host Docker APIs, infrastructure services or other workspaces. The authorized evaluation controller in the shared OpenCode container manages evaluation Compose environments separately through its restricted DinD gateway; evaluated agents and issue sandboxes never receive that endpoint or credentials.
 - Git operations: the purpose-built Git MCP and trusted local Git server/broker manage only the local harness repository. The broker validates commits, creates a provisional commit and requests password approval. On approval, the harness materializes and verifies the accepted commit tree. On rejection, the Git MCP server returns a commit-specific report; the trusted Git MCP client writes it under `.git/mcp-rejections/` and restores policy-compliant parts of the rejected patch as uncommitted working-tree changes. The client may write only these report files inside the common Git directory. Rejected commit/revert pairs remain local audit history and are excluded from remote publication; only accepted commits are published. Each issue sandbox has a separate project checkout and `.git` directory. Its agent uses native Git CLI through the policy-controlled OpenSandbox terminal; the local harness broker and password gate do not manage project Git.
@@ -559,7 +627,7 @@ External Vendor Requirements: OpenCode Go subscription, a Claude subscription wi
 - Issue Flow: Start with just making each step a slash command, and leave to the developer to follow the steps (note: this doesnt enforce step execution, se requires developer commitment). Note: each slash commands should remember to update the issue resolving progress at the end (issue_flow_[i].md file) or, if its the first step, create the file if its still not created). Each slash command should have a simple name.
 - OpenCode Plugins: graphify, rtk, opencode-quota, opencode-model-router, opencode-trace. Plugins may support internal context, routing or observability, but must not register extra agent-callable filesystem, shell, terminal, command, Git or MCP tools outside the four permitted channels.
 - External integrations: project CLIs such as native Git, GitHub CLI (`gh`), Context7 CLI and repository-specific build, test, lint, deployment or documentation tools are available to the agent through the assigned OpenSandbox MCP terminal, subject to the trusted per-repository/issue executable allowlist and/or command denylist. The command policy validates executable identity, arguments and descendant processes; credentials are injected at tool-use time and scoped to required destinations. These commands execute inside the project sandbox, never through the local terminal. Harness-repository Git operations remain exclusively behind the local Git MCP and trusted broker. The local terminal remains reserved for `harness-eval` and its pinned `evals` and Docker CLI/Compose operations.
-- Custom Freelunch OpenCode sub-agents: security-specialist, code-review-and-refactoring-specialist, testing-specialist, debugging-specialist. Tip: Agency-agents repo provides some sub-agents out-of-the-box.
+- Custom Freelunch OpenCode sub-agents: security-specialist, code-review-and-refactoring-specialist, testing-specialist, debugging-specialist.
 - Custom Freelunch OpenCode Slash Commands: one for each unique step of the issue building flow
 - Custom workflow validator: `validate-issue-flow`, stored under `.agent/created_tools/validate-issue-flow/`, automatically checks step numbering and all cross-references whenever the flow or slash-command definitions change
 - Dependency Docs: a dependency_docs.md under ./docs with entries in the form "- <dependency>: <docs_link>" for all direct dependencies (not dependencies of dependencies). Pinned versions used in the project cna be seen in the lock file of the virtual dev environment tool.
@@ -570,10 +638,9 @@ External Vendor Requirements: OpenCode Go subscription, a Claude subscription wi
         - understand-external-codebase (1. Build a doc eplxianng in detail the characteristics and internals of an external github codebase; 2. Add to this doc an explanation of where and why this codebase can be helpfull as a reference for ideias/patterns for the current project being built) 
         - update-fixed-context (1. Infers new usefull knowledge from ./.agent/persistant/knowledge/mistakes.jsonl and ./.agent/flow/completed-issues/completed_issue_flows; 2. Add this new usefull knowledge to AGENTS.md if its not already there)
         - make-core-implementation-tasks-plan (transforms the spec into a graph of tasks, where: (1) each task can depend on other tasks being already done or not depend on any; (2) the tasks should not be of the form "one task implements each component that will be needed in this feature, e.g., oen task for the backend, another for databas,e another for gateway and another for frontend", the tasks should be done in the form of "one task implments a slice (governed by on or more integration/end-to-end tests) of multiple components, e.g., this task implements a funcitonality slice of frontend, backend, gateway and frontend that together brings us one step closer to our end goal and guarantee rich cross-component feedback along development". The core implementation tasks plan needs to be stored in .agent/flow/current-issue/flow/core-implementation-tasks-plan.md. The core-implementation-tasks-plan.md. file should have the graph structure of the plan, where each node is a task. For each node there is also a pending/in-progress/done checkbox. Do not confuse with plan.md which is a per-step ephmeral small plan for step execution.)
-        - document using openwiki and with the following guidelines in ./.openwiki/INSTRUCTIONS.md: should first check incosistency (global spec is king), staleness and incompleteness of existing documentation (if any) and then update/create: (1) Contributor Documentation: visualization o repositoty strcture explaining succintly each directory and file, (1.2) Step by step contributor tutorial to help a newcomer understand the codebase; (2) User Documentation (only do after first version 0.1.0 is released): (2.1) User API Reference. (2.2) User step by step tutorial starting from sratch; (2.3) User guides to do common stuff; (2.4) FAQ. 
-        make shure the documentaiton explains well things that I usually have a hard-time understanding.
+        - document using openwiki and with the following guidelines in ./.openwiki/INSTRUCTIONS.md: should first check incosistency (global spec is king), staleness and incompleteness of existing documentation (if any) and then update/create: (1) Contributor Documentation: visualization o repositoty strcture explaining succintly each directory and file, (1.2) Step by step contributor tutorial to help a newcomer understand the codebase; (2) User Documentation (only do after first version 0.1.0 is released): (2.1) User API Reference. (2.2) User step by step tutorial starting from sratch; (2.3) User guides to do common stuff; (2.4) FAQ. Make shure the documentaiton explains well things that I usually have a hard-time understanding.
         - ui-taste (UI Taste gives Claude a visual sense of taste. Instead of relying only on abstract design principles, the skill provides curated examples of bad, good, and stellar GUIs across different application categories and problem modes, including screenshots and their underlying HTML/CSS. This gives the agent an understanding of what makes GUIs look good. The agent should launch the current GUI, identify the biggest visual shortcomings, and iteratively improve them. The goal isn't to force a particular design style—it is to help Claude distinguish "functional but mediocre" from "genuinely beatifull and easy to use", giving coding agents a practical visual benchmark for judging their own work.)
-    - Use existing skills: ctx7, unslop, visual-recap + explain-diff (ideally also running in github actions for every PR), skill-creator, i-have-adhd, quick-recap, mutation-testing, chrome-devtools-cli, optimize-anything, grillme, lavish-axi, code-review-and-quality, api-and-interface-design, browser-testing-with-devtools (only when working with frontend part), security-and-hardening, cc-skills-golang, maintainable-typescript (only when working with frontend part), improve-codebase-architecture, screenshot (only when working with frontend part), extract-design-system (only when working with frontend part), frontend-design (only when working with frontend part), teach, ponytail
+    - Use existing skills: ctx7, unslop, visual-recap + explain-diff (ideally also running in github actions for every PR), skill-creator, i-have-adhd, quick-recap, mutation-testing, chrome-devtools-cli, optimize-anything, grillme, lavish-axi, code-review-and-quality, api-and-interface-design, browser-testing-with-devtools (only when working with frontend part), security-and-hardening, cc-skills-golang, maintainable-typescript (only when working with frontend part), improve-codebase-architecture, screenshot (only when working with frontend part), extract-design-system (only when working with frontend part), frontend-design (only when working with frontend part), teach, ponytail, Claude-BugHunter, rea (rever engineeer anything)
     - Skills provide instructions and domain knowledge; they do not create additional agent-facing channels or bypass a channel's policy. A skill that needs a project CLI or integration must invoke it through the assigned OpenSandbox MCP terminal, where the trusted per-repository/issue policy governs the executable, arguments and descendant processes. This includes native Git CLI, GitHub CLI, Context7 CLI and repository-specific engineering tools when configured. Local file editing is for ordinary harness files; the local terminal is reserved for the authorized `harness-eval` workflow and its scoped temporary workspace; and local harness Git operations use only the Git MCP and trusted broker. During `harness-eval`, the primary controller may use the restricted mTLS Docker API gateway through the existing local-terminal channel only for allowlisted evaluation image build, container/network/volume lifecycle, status, inspection and log/artifact operations. A skill must never route project commands through the local terminal or bypass the OpenSandbox command policy.
 
 ## How Code Review is Done [for Humans or Outer Loop Agents]
@@ -581,20 +648,6 @@ External Vendor Requirements: OpenCode Go subscription, a Claude subscription wi
 1. The trusted outer-loop orchestrator starts a fresh OpenCode review session with Model A. The reviewer reads the issue-project code through OpenSandbox MCP (using project-file operations and native Git read commands through its policy-controlled terminal when needed) and stores its review in the local `.agent/session-persistent-candidate/reviews/[A]_code_review_[timestamp].md` through local file editing.
 2. The trusted outer-loop orchestrator starts a separate fresh OpenCode review session with Model B; it reads the issue-project code through OpenSandbox MCP (using project-file operations and native Git read commands through its policy-controlled terminal when needed) and stores its review in the local `.agent/session-persistent-candidate/reviews/[B]_code_review_[timestamp].md` through local file editing.
 3. The trusted outer-loop orchestrator starts a fresh review session with Model C, distinct from Models A and B, and asks it to inspect candidate problems in the local `.agent/session-persistent-candidate/reviews/` directory and store the final review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md` through local file editing. Every reviewer receives the same four permitted channels, with local file editing limited to the assigned harness worktree; local terminal unavailable unless the session is the authorized `harness-eval` controller, and OpenSandbox MCP limited to the relevant issue-project workspace; use a fresh context for each reviewer. Exploration agents, subagents and independent reviewers do not receive DinD credentials. Only the authorized evaluation controller in the shared OpenCode container of an explicitly authorized `harness-eval` run may receive a short-lived client certificate for that run's restricted DinD API gateway; it must never receive the raw daemon socket/API credential.
-
-## Token Efficiency Laws [for Humans or Outer Loop Agents]
-
-- Avoid small actions → batch related small tasks into larger coherent work units (use a todo_buffer.md to store all todos and then batch them before prompting the harness)
-- Don't derail the agent from its main goal → context spent on unrelated work is expensive and increases context pollution.
-- Use a graph/codebase-understanding tool → avoid repeatedly spending LLM tokens rediscovering repository structure and relationships.
-- Related big tasks in the same session, unrelated new stuff gets its new session
-- Start a new session when context becomes sufficiently polluted → carrying a huge amount of irrelevant history can become more expensive than rebuilding a clean context.
-- Avoid rambling/random studying with the agent, do all of this in ChatGPT/Gemini/Grok webpages
-- Stay in the same session while the context is still useful → preserving cached/reusable context avoids paying to rebuild understanding.
-- Keep the core implementation model consistent through the common scaffold and initial functional-test suite when continuity is useful; this does not apply to reviews or verifications, which must use distinct models under the review-independence rule above.
-- Always mention files with @ for the agent to look/modify instead o letting the agent winder the repo for that file
-- Use something like rtk to compact tool outputs
-- Have a router + local model for doing simple stuff
 
 ## .Agent Directory Structure Guide Doc (./.agent/directory_structure.md)
 
@@ -946,7 +999,7 @@ Option A
 Option B
 ```
 
-The options can be explicitly supplied or inferred from the current on-disk harness working tree, inspected through the local harness Git MCP. Include staged, unstaged and selected untracked changes; do not rely on VS Code in-memory buffers as the authoritative source.
+The options can be explicitly supplied or inferred from the current on-disk harness working tree, inspected through the local harness Git MCP. Include staged, unstaged and selected untracked changes from the on-disk working tree.
 
 ## 1.1 Explicit A/B Evaluation
 
@@ -961,7 +1014,7 @@ Harness setup A vs B
 Harness A vs Harness B
 ```
 
-For an explicitly defined A/B evaluation, **uncommitted on-disk changes and unsaved VS Code working-copy changes are ignored** unless the user explicitly includes them in the option definition.
+For an explicitly defined A/B evaluation, **exclude uncommitted on-disk changes** unless the user explicitly includes them in the option definition.
 
 Before executing, present a preflight summary in the agent's normal response (not through a terminal tool) showing:
 
@@ -969,14 +1022,14 @@ Before executing, present a preflight summary in the agent's normal response (no
 EVAL MODE: explicit A/B
 Option A: <description>
 Option B: <description>
-Uncommitted on-disk and unsaved editor changes: ignored unless explicitly included
+Uncommitted on-disk changes: ignored unless explicitly included
 ```
 
 Determine exactly what differs between the options.
 
 ## 1.2 Inferred A/B Evaluation From Current Working-Tree Harness Changes
 
-When the user asks to evaluate the current harness changes without explicitly providing A and B, inspect the actual on-disk harness working tree through Git MCP, including staged changes, unstaged changes, untracked files, deletions and renames. The working tree is authoritative because harness edits are materialized directly on disk; VS Code is only the editing/viewing surface.
+When the user asks to evaluate the current harness changes without explicitly providing A and B, inspect the actual on-disk harness working tree through Git MCP, including staged changes, unstaged changes, untracked files, deletions and renames. The on-disk working tree is authoritative.
 
 The intended comparison is:
 
@@ -985,7 +1038,7 @@ Option A = last committed harness state
 Option B = last committed harness state + selected harness-related on-disk working-tree changes
 ```
 
-The trusted evaluation controller exports a read-only snapshot of the selected on-disk working-tree changes (including staged, unstaged and untracked paths) into the evaluation scratch workspace. This snapshot is disposable evaluation input only; it does not modify the main harness checkout, Git index or refs. Evaluation must not create provisional commits or trigger the human commit-approval flow.
+The trusted evaluation controller exports a read-only snapshot of the selected on-disk working-tree changes (including staged, unstaged and untracked paths) into the run-specific evaluation workspace. This snapshot is disposable evaluation input only; it does not modify the main harness checkout, Git index or refs. Evaluation must not create provisional commits or trigger the human commit-approval flow.
 
 On-disk changes outside the user-confirmed harness file set are excluded from both options.
 
@@ -1225,7 +1278,7 @@ The snapshot semantics depend on the evaluation mode.
 
 ## Explicit A/B
 
-Create each option directly from the explicitly defined configuration. Ignore unrelated on-disk modifications and unsaved VS Code working-copy changes unless the user explicitly included them.
+Create each option directly from the explicitly defined configuration. Ignore unrelated on-disk modifications unless the user explicitly included them.
 
 ## Inferred A/B From Current Harness Changes
 
@@ -1796,8 +1849,6 @@ B = Harness B
 Keep everything else identical whenever possible.
 
 If an unavoidable difference exists, record it explicitly.
-
-For inferred harness evaluations, this is the point where the user-confirmed VS Code dirty-buffer/resource-operation snapshot from Section 1.2 is applied to B.
 
 For a supervised eval, first reconstruct the historical application/codebase state at the cached `mistake_commit`, then apply the current Option A harness configuration to the A repository and the current Option B harness configuration to the B repository. Do not import application changes made after the mistake commit.
 
@@ -2531,7 +2582,7 @@ Before declaring an evaluation complete, verify all of these:
 [ ] the client report writer can create/append only `.git/mcp-rejections/*.md`; it cannot modify the index, object database, refs, configuration, hooks or other Git metadata; restoration failures are appended to the report and keep the repository locked until journal-based recovery completes
 [ ] local terminal is a structured command broker, not a shell, and initially permits only pinned `evals` and Docker CLI/Compose executables with typed subcommand/argument policies
 [ ] local terminal rejects arbitrary scripts/interpreters/programs, unapproved executables/subcommands/arguments/environment overrides, shell metacharacters, pipelines, redirection, command substitution and process chaining
-[ ] local terminal has a read-only view of the harness checkout and `evals` writes only to external scratch/staging before broker-mediated import
+[ ] local terminal has a read-only view of the harness checkout and `evals` writes only to external evaluation staging before broker-mediated import
 [ ] additional local-terminal CLI tools cannot be used until a separate approved policy change pins their executable and defines constrained commands, arguments, filesystem access, environment, network and output paths; project CLIs are instead configured under each repository’s OpenSandbox terminal policy
 [ ] the Git broker bootstrapped an immutable protected-state baseline from all pre-existing tracked, staged, unstaged and untracked protected files in the on-disk repository before agent write access was enabled
 [ ] pre-existing differences between protected working-tree/index content and committed history/backups were reviewed by a human before protection was enabled
