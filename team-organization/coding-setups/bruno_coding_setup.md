@@ -461,7 +461,7 @@ A: Issue-specific Spec & Core Implementation Tasks Plan
    - **4.b /reviewspec Review Spec**: use an Independent AI Reviewer to check consistency with the Global Spec (Founding Doc + Roadmap + Tech Stack), catch omissions and flag problems in the Global Spec. If a Global Spec problem is found, modify the Global Spec first, then update the issue-specific spec. Store the final review in `.agent/session-persistent-candidate/reviews/final_spec_review_[timestamp].md`. [User Approval Gate]
    - **4.c /specsecreview Specialized Spec Security Review**: flag critical security problems and warnings. Use a model different from the spec author and the independent spec reviewer. Store the final security review in `.agent/session-persistent-candidate/reviews/final_spec_sec_review_[timestamp].md`.
 
-----<<separate terminal block (reset context)>>----
+---- separate terminal block (reset context) ----
 
 B: Core Implementation
 
@@ -471,13 +471,19 @@ B: Core Implementation
 
 7. **Core Implementation Loop**: process each pending core implementation task in the graph until the graph is complete. Each task follows steps 8–13 below.
 
----- New Session (reset context) ----
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 B1: Common Scaffold
 
 8. **/scaffolddep Define Allowed Scaffold Dependencies**: choose dependencies for the common scaffold. Have a different model review the dependency decision. Dependencies must be actively maintained. A dependency may be preferred when it has important capabilities the alternatives lack, is significantly more popular, is significantly easier to use, or is significantly older. [User Approval Gate with Independent AI Reviewer Suggestions]
 
 9. **/scaffold Set Up/Modify the Common Scaffold**: make/remake `.agent/session/plan.md` first; create or modify the required project skeleton, signatures, dependencies, build/test/package automations and other foundation pieces. Review against the Issue-specific and Global Specs. Leave function/class bodies as high-level pseudocode rather than implementing feature logic. [User Approval Gate with Independent AI Reviewer Suggestions]
+
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 B2: Tests & Logic
 
@@ -490,9 +496,11 @@ B2: Tests & Logic
    - **12.b /feat Write Feature Code**: make/remake `.agent/session/plan.md` first; implement using only the allowed feature-code dependencies. Implement the smallest coherent behavioral slice and try to make multiple related tests pass at a time. Review against the Issue-specific and Global Specs and Design System when GUI work is involved. [User Approval Gate with an Independent AI Reviewer]
    - **12.c /test Build and Test Feature Code**: make/remake `.agent/session/plan.md` first; build and run functional tests; generate test and coverage reports; review against the Issue-specific and Global Specs; repeat until the build has no errors/warnings and all required tests pass. The verification model must differ from the implementation model.
 
-13. **/refact-coreimplementation-task-if-necessary**: make/remake `.agent/session/plan.md` first; evaluate refactoring opportunities limited to the last completed core implementation task. Refactor only when behavior is preserved and clarity, quality or maintainability improves. After each refactoring, evaluate whether it is actually better using an independent model and the relevant tests/evaluations; otherwise keep the previous version. [User Approval Gate] [Independent AI Approval Gate]
+---- separate terminal block ----
 
-----<<separate terminal block (reset context)>>----
+---- separate terminal block (reset context) ----
+
+13. **/refact-coreimplementation-task-if-necessary**: make/remake `.agent/session/plan.md` first; evaluate refactoring opportunities limited to the last completed core implementation task. Refactor only when behavior is preserved and clarity, quality or maintainability improves. After each refactoring, evaluate whether it is actually better using an independent model and the relevant tests/evaluations; otherwise keep the previous version. [User Approval Gate] [Independent AI Approval Gate]
 
 14. **/quizme Quiz User on the Latest Changes**: the developer reviews the code and asks questions; the agent grills the developer until the developer understands the latest changes. [AI Approval Gate]
 
@@ -500,72 +508,96 @@ B2: Tests & Logic
 
 16. **/determine-if-core-implementation-task-is-done**: determine whether the current core implementation task objectives were achieved and whether the task graph still holds. Do not rely on historical test output; rerun the entire suite for the current task and previously completed core tasks to catch regressions. Use an independent verification model. Only mark the task done when tests reflect the spec and pass.
 
----- New Session (reset context) ----
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 17. **/end-to-end-testing**: test end-to-end to make sure the issue was completely handled. For GUIs, include usability/visual testing that emulates real user behavior. Also perform risk-appropriate stress testing: for APIs, load/availability/latency tests; for GUIs, aggressive scrolling, random group browsing, rapid navigation and repeated media loading. The E2E verification model must differ from the implementation and earlier review models.
 
----- New Session (reset context) ----
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
+
+B3. Frontend Aesthetics Improvement (if the project contains a GUI)
+
+18. **/improve-gui-design:** improve the deisgn of the GUI, while maintaining the same funcionality. Asks user for what he/she thinks are problems of the current GUI, asks also for optional GUI references. Then, comes up with multiple GUI ideas for adressing the problems, then makes multiple GUI prototypes ans shows to user in a "current GUI vs idea 1.1 vs idea 1.2 vs idea 1.3" manner, where ideas 2.1/2.2.2.3 would be addressing a different problem and o forth. User gives feedback for each showroom, then present to user conclusions obtained and a final showroom for the entire GUI, with 3 options. User gives feedback for the final showroom, then present to user another showroom round until the user really likes a specific verison of the entire GUI. when user stops compalning and picks on version, this version is implemented in the project through the desugn system.
+
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
+
+19. **/end-to-end-testing**: test end-to-end to make sure the issue was completely handled. For GUIs, include usability/visual testing that emulates real user behavior. Also perform risk-appropriate stress testing: for APIs, load/availability/latency tests; for GUIs, aggressive scrolling, random group browsing, rapid navigation and repeated media loading. The E2E verification model must differ from the implementation and earlier review models.
+
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 C: Code Review
 
-18. Loop until code review succeeds [User Approval Gate with Independent AI Reviewer Suggestions]
-   - **18.a /review Independent Code Review**: make/remake `.agent/session/plan.md` first; review maintainability, modularity, test coverage, file sizes, test/spec compliance and GUI compliance where relevant. Run mutation testing last. Identify omissions and spec/design problems. Use a model distinct from the implementer and other reviewers. Store the final code review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md`.
-   - **18.b /redo Make Necessary Code/Test Changes**: make/remake `.agent/session/plan.md` first; implement justified changes, build and test, and review against Issue-specific and Global Specs. [User Approval Gate with an Independent AI Reviewer]
+19. Loop until code review succeeds [User Approval Gate with Independent AI Reviewer Suggestions]
+   - **19.a /review Independent Code Review**: make/remake `.agent/session/plan.md` first; review maintainability, modularity, test coverage, file sizes, test/spec compliance and GUI compliance where relevant. Run mutation testing last. Identify omissions and spec/design problems. Use a model distinct from the implementer and other reviewers. Store the final code review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md`.
+   - **19.b /redo Make Necessary Code/Test Changes**: make/remake `.agent/session/plan.md` first; implement justified changes, build and test, and review against Issue-specific and Global Specs. [User Approval Gate with an Independent AI Reviewer]
 
----- New Session (reset context) ----
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
 
 D: Security Review, Documentation & PR
 
-19. Loop until security review succeeds [User Approval Gate with Independent AI Reviewer Suggestions]
-   - **19.a /secreview Specialized Security Review**: flag critical security problems and warnings. Use a model different from the implementer and code reviewer. Store the final security review in `.agent/session-persistent-candidate/reviews/final_code_sec_review_[timestamp].md`.
-   - **19.b /redo Make Necessary Code/Test/Docs Changes**: make/remake `.agent/session/plan.md` first; implement justified changes, build and test, then review against Issue-specific and Global Specs. The verification/review model must differ from the implementer and security reviewer. [User Approval Gate]
+20. Loop until security review succeeds [User Approval Gate with Independent AI Reviewer Suggestions]
+   - **20.a /secreview Specialized Security Review**: flag critical security problems and warnings. Use a model different from the implementer and code reviewer. Store the final security review in `.agent/session-persistent-candidate/reviews/final_code_sec_review_[timestamp].md`.
+   - **20.b /redo Make Necessary Code/Test/Docs Changes**: make/remake `.agent/session/plan.md` first; implement justified changes, build and test, then review against Issue-specific and Global Specs. The verification/review model must differ from the implementer and security reviewer. [User Approval Gate]
 
-20. Loop until End-to-end testing succeeds
-   - **20.a /end-to-end-testing**: verify the complete issue behavior in the end-user environment. Use an independent model distinct from the implementer, code reviewer and security reviewer.
-   - **20.b /redo Make Necessary Code/Test/Docs Changes** as required. Rebuild and rerun required tests; use an independent verification model.
+---- separate terminal block ----
 
-----<<separate terminal block (reset context)>>----
+---- separate terminal block (reset context) ----
 
-21. **/quizme Quiz User on the Final Changes** until the developer understands the final changes. [AI Approval Gate]
+21. Loop until End-to-end testing succeeds
+   - **21.a /end-to-end-testing**: verify the complete issue behavior in the end-user environment. Use an independent model distinct from the implementer, code reviewer and security reviewer.
+   - **21.b /redo Make Necessary Code/Test/Docs Changes** as required. Rebuild and rerun required tests; use an independent verification model.
 
-22. **/write-pr**: check `.agent/flow/current-pr/pre-pr-checklist.md`, confirm it is satisfied, then write the PR to `.agent/flow/current-pr/pr.md`. The PR is not final until documentation and required reviews are complete.
+22. **/quizme Quiz User on the Final Changes** until the developer understands the final changes. [AI Approval Gate]
 
-23. **/document Document**: (A) Contributor Documentation: explain how to understand the codebase through a step-by-step tutorial from high to low level; (B) Final User Documentation only if the product is already usable. Use an independent documentation reviewer. [User Approval Gate]
+23. **/write-pr**: check `.agent/flow/current-pr/pre-pr-checklist.md`, confirm it is satisfied, then write the PR to `.agent/flow/current-pr/pr.md`. The PR is not final until documentation and required reviews are complete.
 
-24. **/deep-review**: perform two phases. Phase 1 runs multiple problem-finding rounds with fresh contexts and different models, until no materially new problems are found. Phase 2 uses three verifiers to assess each candidate problem; a problem is validated only when at least two verifiers agree that it can cause a production failure under a defined condition. Use different models for the verifiers. Do not reuse a model with merely different prompt wording and describe it as independent. If there are not enough distinct models, report the reduced independence and request approval before treating the review as complete. Code styling/formatting preferences and file splitting alone are not production problems.
+24. **/document Document**: (A) Contributor Documentation: explain how to understand the codebase through a step-by-step tutorial from high to low level; (B) Final User Documentation only if the product is already usable. Use an independent documentation reviewer. [User Approval Gate]
 
-25. **/send-pr**: after the trusted issue-flow approval gate is satisfied, push the approved project branch to its preconfigured `origin` with `git push` through the assigned OpenSandbox MCP terminal. Then use GitHub CLI (`gh`) through that same sandbox terminal, when permitted by the repository's command policy, to create or update the draft PR from `.agent/flow/current-pr/pr.md`. The CLI runs inside the project sandbox with credentials injected through the trusted mechanism; it is not run through the local terminal and does not create another tool channel.
+---- separate terminal block (reset context) ----
 
----- New Session (reset context) ----
+25. **/deep-review**: perform two phases. Phase 1 runs multiple problem-finding rounds with fresh contexts and different models, until no materially new problems are found. Phase 2 uses three verifiers to assess each candidate problem; a problem is validated only when at least two verifiers agree that it can cause a production failure under a defined condition. Use different models for the verifiers. Do not reuse a model with merely different prompt wording and describe it as independent. If there are not enough distinct models, report the reduced independence and request approval before treating the review as complete. Code styling/formatting preferences and file splitting alone are not production problems.
+
+---- separate terminal block ----
+
+---- separate terminal block (reset context) ----
+
+26. **/send-pr**: after the trusted issue-flow approval gate is satisfied, push the approved project branch to its preconfigured `origin` with `git push` through the assigned OpenSandbox MCP terminal. Then use GitHub CLI (`gh`) through that same sandbox terminal, when permitted by the repository's command policy, to create or update the draft PR from `.agent/flow/current-pr/pr.md`. The CLI runs inside the project sandbox with credentials injected through the trusted mechanism; it is not run through the local terminal and does not create another tool channel.
 
 E: Make Fixes Based on PR Reviews and/or CI Failures Until PR Is Merged
 
-26. Loop until all required external review/CI failures are addressed [User Approval Gate with Independent AI Reviewer Suggestions]
-   - **26.a /prreviews**: after the user checks a PR review or CI failure notification, use GitHub CLI (`gh`) through the assigned OpenSandbox MCP terminal, subject to the project's command policy, to retrieve PR reviews and CI runs. Summarize the relevant material in the local `.agent` harness state through the approved local file-editing channel; do not use the local terminal for project-repository access.
-   - **26.b /review Independent Code Review**: make/remake `.agent/session/plan.md` first; review maintainability, modularity, test coverage, file sizes, test/spec compliance and run mutation testing last. Use a model different from the model that made the changes and from the earlier code reviewer. Store the final code review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md`.
-   - **26.c /redo Make Necessary Code/Test/Docs Changes**: apply justified fixes, build and test, and review against Issue-specific and Global Specs. Use an independent verification model. [User Approval Gate]
+27. Loop until all required external review/CI failures are addressed [User Approval Gate with Independent AI Reviewer Suggestions]
+   - **27.a /prreviews**: after the user checks a PR review or CI failure notification, use GitHub CLI (`gh`) through the assigned OpenSandbox MCP terminal, subject to the project's command policy, to retrieve PR reviews and CI runs. Summarize the relevant material in the local `.agent` harness state through the approved local file-editing channel; do not use the local terminal for project-repository access.
+   - **27.b /review Independent Code Review**: make/remake `.agent/session/plan.md` first; review maintainability, modularity, test coverage, file sizes, test/spec compliance and run mutation testing last. Use a model different from the model that made the changes and from the earlier code reviewer. Store the final code review in `.agent/session-persistent-candidate/reviews/final_code_review_[timestamp].md`.
+   - **27.c /redo Make Necessary Code/Test/Docs Changes**: apply justified fixes, build and test, and review against Issue-specific and Global Specs. Use an independent verification model. [User Approval Gate]
 
----- New Session (reset context) ----
+28. Loop until security review succeeds
+   - **28.a /secreview Specialized Independent Security Review**: use a distinct security-review model and store the final security review in `.agent/session-persistent-candidate/reviews/final_code_sec_review_[timestamp].md`.
+   - **28.b /redo Make Necessary Code/Test/Docs Changes** and validate with a model distinct from the implementer and security reviewer. [User Approval Gate]
 
-27. Loop until security review succeeds
-   - **27.a /secreview Specialized Independent Security Review**: use a distinct security-review model and store the final security review in `.agent/session-persistent-candidate/reviews/final_code_sec_review_[timestamp].md`.
-   - **27.b /redo Make Necessary Code/Test/Docs Changes** and validate with a model distinct from the implementer and security reviewer. [User Approval Gate]
+29. Loop until final End-to-end verification succeeds
+   - **29.a /end-to-end-testing**: test end-to-end to make sure the issue was completely handled, including GUI usability/visual testing and risk-appropriate stress testing. Use a model distinct from the implementer and all preceding reviewers.
+   - **29.b /redo Make Necessary Code/Test/Docs Changes** and validate with an independent model. [User Approval Gate]
 
-28. Loop until final End-to-end verification succeeds
-   - **28.a /end-to-end-testing**: test end-to-end to make sure the issue was completely handled, including GUI usability/visual testing and risk-appropriate stress testing. Use a model distinct from the implementer and all preceding reviewers.
-   - **28.b /redo Make Necessary Code/Test/Docs Changes** and validate with an independent model. [User Approval Gate]
+30. **/quizme Quiz User on Changes Since Last Quiz** until the developer understands the changes made since the previous quiz. [AI Approval Gate]
 
-----<<separate terminal block (reset context)>>----
+31. **/write-pr**: recheck `.agent/flow/current-pr/pre-pr-checklist.md`, then regenerate `.agent/flow/current-pr/pr.md` so it reflects the final state.
 
-29. **/quizme Quiz User on Changes Since Last Quiz** until the developer understands the changes made since the previous quiz. [AI Approval Gate]
+32. **/document**: update contributor documentation and usable final user documentation. Use an independent documentation reviewer. [User Approval Gate]
 
-30. **/write-pr**: recheck `.agent/flow/current-pr/pre-pr-checklist.md`, then regenerate `.agent/flow/current-pr/pr.md` so it reflects the final state.
+33. **/deep-review**: repeat the two-phase review described in step 24 for the post-review changes. Use fresh contexts and models distinct from the authors of those changes and from the earlier reviewers. Store the final validated problems list in `.agent/session-persistent-candidate/reviews/problems_list_[timestamp].md`.
 
-31. **/document**: update contributor documentation and usable final user documentation. Use an independent documentation reviewer. [User Approval Gate]
+34. **/send-pr**: after the trusted issue-flow approval gate is satisfied, push/update the approved project branch to its preconfigured `origin` with native `git push` through the assigned OpenSandbox MCP terminal. Then use GitHub CLI (`gh`) through that same terminal, when allowed by the repository's command policy, to create or update the draft PR from `.agent/flow/current-pr/pr.md`. The CLI runs inside the project sandbox; it is not run through the local terminal and does not create another tool channel.
 
-32. **/deep-review**: repeat the two-phase review described in step 24 for the post-review changes. Use fresh contexts and models distinct from the authors of those changes and from the earlier reviewers. Store the final validated problems list in `.agent/session-persistent-candidate/reviews/problems_list_[timestamp].md`.
-
-33. **/send-pr**: after the trusted issue-flow approval gate is satisfied, push/update the approved project branch to its preconfigured `origin` with native `git push` through the assigned OpenSandbox MCP terminal. Then use GitHub CLI (`gh`) through that same terminal, when allowed by the repository's command policy, to create or update the draft PR from `.agent/flow/current-pr/pr.md`. The CLI runs inside the project sandbox; it is not run through the local terminal and does not create another tool channel.
+---- separate terminal block  ----
 
 The human user is responsible for checking when the PR is ultimately merged.
 
