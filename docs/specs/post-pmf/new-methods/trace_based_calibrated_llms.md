@@ -1,7 +1,3 @@
-Here is the updated pitch with that section removed:
-
----
-
 # Trace-Calibrated Reasoning
 
 *Teaching AI agents to make their reasoning reflect what they actually know — and what they don't.*
