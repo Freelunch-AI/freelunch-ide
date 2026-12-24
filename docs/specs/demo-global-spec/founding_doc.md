@@ -4,9 +4,9 @@
 
 ## 1.1 What is FreeLunch?
 
-**FreeLunch is a meta-company. We spawn startups, and support them with our platforms forever. Our goal is to provide our startups with all the infra they need so thay can just focus on business-specific logic forever.** We want small teams to scale software-intensive companies without having to build/buy infrastructure or hire experts; while maintianing full visibility and control for engineers. 
+**FreeLunch is a meta-company. We spawn startups, and support them with our platforms forever. Our goal is to provide our startups with all the devtools they need so thay can just focus, as much as possible, on business-specific logic forever.** We want small engineering teams to scale software-intensive companies without having to build/buy devtools or hire experts; while maintianing full visibility and control for engineers.
 
-Our core platform is a **human-centric software factory for applications at scale**. We are starting with support for engineering, but have future plans to support all facets of a company: finance, hr, supply chain, gaphical design, marketing, sales, technical upskilling, offices, and any other shared infrastructure.
+Our core platform is a **human-centric software factory for applications at scale**. We are starting with engineering, but have future plans to support all facets of a company: finance, hr, supply chain, gaphical design, marketing, sales, technical upskilling, offices, and any other shared infrastructure that can help multiple child startups.
 
 ### Similar Orgs
 
